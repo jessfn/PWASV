@@ -28,28 +28,6 @@
         </div>
       </div>
 
-    <!-- Enlaces rápidos -->
-    <div class="quick-links-wrapper">
-      <button type="button" class="quick-links-header" @click="quickLinksExpanded = !quickLinksExpanded" data-tip="Enlaces rápidos">
-        <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
-        <span class="header-title">Enlaces rápidos</span>
-        <svg class="header-chevron" :class="{ 'rotated': quickLinksExpanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-      </button>
-      <div class="quick-links-content" :class="{ open: quickLinksExpanded }">
-        <div class="ql-inner">
-          <a v-if="isAdmin" href="https://geoportal.sembrandodatos.com/" target="_blank" rel="noopener" class="quick-link" data-tip="Geoportal">
-            <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-text">Geoportal</span>
-          </a>
-          <a href="https://app.sembrandodatos.com/login" target="_blank" rel="noopener" class="quick-link" data-tip="App Móvil">
-            <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span><span class="nav-text">App Móvil</span>
-          </a>
-          <a href="https://dashboard.sembrandodatos.com/public/dashboard/8b229025-50fd-477e-80ed-174d293cc82f?territorio=" target="_blank" rel="noopener" class="quick-link" data-tip="Resumen Ejecutivo">
-            <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="nav-text">Resumen Ejecutivo</span>
-          </a>
-        </div>
-      </div>
-    </div>
-
       <!-- Navegación principal -->
       <nav class="sidebar-nav">
         <ul>
@@ -146,6 +124,27 @@
           </router-link>
         </li>
         </ul>
+      <!-- Enlaces rápidos -->
+      <div class="quick-links-wrapper">
+        <button type="button" class="quick-links-header" @click="quickLinksExpanded = !quickLinksExpanded" data-tip="Enlaces rápidos">
+          <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+          <span class="header-title">Enlaces rápidos</span>
+          <svg class="header-chevron" :class="{ 'rotated': quickLinksExpanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="quick-links-content" :class="{ open: quickLinksExpanded }">
+          <div class="ql-inner">
+            <a v-if="isAdmin" href="https://geoportal.sembrandodatos.com/" target="_blank" rel="noopener" class="quick-link" data-tip="Geoportal">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-text">Geoportal</span>
+            </a>
+            <a href="https://app.sembrandodatos.com/login" target="_blank" rel="noopener" class="quick-link" data-tip="App Móvil">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span><span class="nav-text">App Móvil</span>
+            </a>
+            <a href="https://dashboard.sembrandodatos.com/public/dashboard/8b229025-50fd-477e-80ed-174d293cc82f?territorio=" target="_blank" rel="noopener" class="quick-link" data-tip="Resumen Ejecutivo">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="nav-text">Resumen Ejecutivo</span>
+            </a>
+          </div>
+        </div>
+      </div>
       </nav>
 
       <!-- Usuario y cierre de sesión -->
@@ -1538,4 +1537,18 @@ const onLeave = (el) => {
   }
 }
 
+
+/* Enlaces rápidos al final del menú (se desplazan con él) */
+.sidebar-nav .quick-links-wrapper { margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); flex: none; }
+.rail .sidebar-nav .quick-links-wrapper { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+
+/* Pantallas muy bajas: la marca se simplifica para dejar sitio al menú */
+@media (max-height: 640px) {
+  .sb-brand { padding: 8px 10px; margin-bottom: 6px; }
+  .plantbox { width: 40px; height: 40px; margin-bottom: 4px; }
+  .plant { width: 33px; height: 33px; }
+  .bt b span, .sv-pill { display: none; }
+  .bt b { font-size: 14px; padding-bottom: 0; }
+  .nav-group { padding-top: 5px; }
+}
 </style>
