@@ -641,14 +641,15 @@ const TERRITORIOS_ESTADOS = {
   'Tantoyuca': ['Veracruz'],
   'Tapachula': ['Chiapas'],
   'Teapa': ['Tabasco'],
-  'Tlaxcala / Estado de México': ['Tlaxcala', 'México'],
-  'Tzucacab / Opb': ['Quintana Roo'],
+  'Tlaxcala / Estado de México': ['Tlaxcala', 'Estado de México'],
+  'Tzucacab / Opb': ['Yucatán', 'Quintana Roo'],  // Tzucacab (Yucatán) y Othón P. Blanco (Quintana Roo)
   'Xpujil': ['Campeche'],
   'Oficinas Centrales': ['Ciudad de México']
 }
 
-// URL del GeoJSON de estados de México (fuente pública)
-const MEXICO_STATES_GEOJSON_URL = 'https://raw.githubusercontent.com/angelnmara/geojson/master/mexicoHigh.json'
+// Límites de los estados: INEGI, Marco Geoestadístico (dic. 2025), simplificados a ~35 m de precisión.
+// Se sirven desde la propia aplicación (rápido y sin depender de servicios externos).
+const MEXICO_STATES_GEOJSON_URL = '/geo/estados-mx.json'
 
 // Variable para controlar si la capa de estados ya fue agregada
 let estadosLayerAdded = false
@@ -893,99 +894,64 @@ const filtrarPuntosPorTerritorio = (territorio) => {
 }
 
 // Función para cargar contornos de estados por territorio seleccionado
+// ---------------------------------------------------------------------------
+// CONTORNOS de los estados del territorio (borde exacto, datos oficiales del INEGI)
+// ---------------------------------------------------------------------------
+let geoEstadosPromesa = null
+const obtenerGeoEstados = () => {
+  if (!geoEstadosPromesa) {
+    geoEstadosPromesa = fetch(MEXICO_STATES_GEOJSON_URL)
+      .then(r => { if (!r.ok) throw new Error(`No se pudo cargar los límites de los estados (${r.status})`); return r.json() })
+      .then(g => { estadosGeoJsonData = g; return g })
+      .catch(e => { geoEstadosPromesa = null; throw e })
+  }
+  return geoEstadosPromesa
+}
+
+// Dibuja (o actualiza) el contorno de los estados dados; los pone debajo de los puntos
+const dibujarContornos = async (mapInstance, estados, { encuadrar = true } = {}) => {
+  const geo = await obtenerGeoEstados()
+  estados = estados.map(e => (e === 'México' ? 'Estado de México' : e))
+  // Verificación: todos los estados pedidos deben existir en los datos
+  const existentes = new Set(geo.features.map(f => f.properties.name))
+  const faltan = estados.filter(e => !existentes.has(e))
+  if (faltan.length) console.warn('Estados sin límites en los datos:', faltan)
+
+  const filtro = ['in', ['get', 'name'], ['literal', estados]]
+  const antes = mapInstance.getLayer('puntos-hover') ? 'puntos-hover' : (mapInstance.getLayer('unclustered-point') ? 'unclustered-point' : undefined)
+
+  if (!mapInstance.getSource('estados-mexico')) {
+    mapInstance.addSource('estados-mexico', { type: 'geojson', data: geo, tolerance: 0.1 })
+  }
+  if (!mapInstance.getLayer('estados-fill')) {
+    mapInstance.addLayer({ id: 'estados-fill', type: 'fill', source: 'estados-mexico', filter: filtro,
+      paint: { 'fill-color': '#6b4f2a', 'fill-opacity': 0.1 } }, antes)
+  }
+  if (!mapInstance.getLayer('estados-casing')) {
+    mapInstance.addLayer({ id: 'estados-casing', type: 'line', source: 'estados-mexico', filter: filtro,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.75, 'line-blur': 0.6 } }, antes)
+  }
+  if (!mapInstance.getLayer('estados-highlight')) {
+    mapInstance.addLayer({ id: 'estados-highlight', type: 'line', source: 'estados-mexico', filter: filtro,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#8B4513', 'line-width': 2.2, 'line-opacity': 0.95 } }, antes)
+  }
+  ;['estados-fill', 'estados-casing', 'estados-highlight'].forEach(id => {
+    if (mapInstance.getLayer(id)) mapInstance.setFilter(id, filtro)
+  })
+  estadosLayerAdded = true
+  if (encuadrar) ajustarVistaAEstados(mapInstance, geo, estados)
+}
+
 const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
   try {
     const estadosDelTerritorio = TERRITORIOS_ESTADOS[territorio]
-
     if (!estadosDelTerritorio || estadosDelTerritorio.length === 0) {
       console.log(`⚠️ No se encontraron estados para el territorio: ${territorio}`)
       return
     }
-
-    console.log(`📍 Territorio "${territorio}" - Mostrando estados: ${estadosDelTerritorio.join(', ')}`)
-
-    // Si no tenemos el GeoJSON cargado, cargarlo
-    if (!estadosGeoJsonData) {
-      console.log('🗺️ Cargando GeoJSON de estados de México...')
-      const response = await fetch(MEXICO_STATES_GEOJSON_URL)
-
-      if (!response.ok) {
-        throw new Error(`Error al cargar GeoJSON: ${response.status}`)
-      }
-
-      estadosGeoJsonData = await response.json()
-      console.log('✅ GeoJSON cargado correctamente')
-    }
-
-    // Si las capas ya existen, solo actualizar el filtro
-    if (estadosLayerAdded) {
-      const filtroEstados = [
-        'in',
-        ['get', 'name'],
-        ['literal', estadosDelTerritorio]
-      ]
-
-      if (mapInstance.getLayer('estados-highlight')) {
-        mapInstance.setFilter('estados-highlight', filtroEstados)
-      }
-      if (mapInstance.getLayer('estados-fill')) {
-        mapInstance.setFilter('estados-fill', filtroEstados)
-      }
-      if (mapInstance.getLayer('estados-outline-inner')) {
-        mapInstance.setFilter('estados-outline-inner', filtroEstados)
-      }
-
-      // Ajustar vista a los estados usando el GeoJSON guardado
-      ajustarVistaAEstados(mapInstance, estadosGeoJsonData, estadosDelTerritorio)
-      return
-    }
-
-    // Agregar fuente de datos de estados
-    if (!mapInstance.getSource('estados-mexico')) {
-      mapInstance.addSource('estados-mexico', {
-        type: 'geojson',
-        data: estadosGeoJsonData
-      })
-    }
-
-    // Determinar la capa de referencia
-    const capaReferencia = mapInstance.getLayer('unclustered-point') ? 'unclustered-point' : undefined
-
-    // Agregar capa de relleno gris
-    if (!mapInstance.getLayer('estados-fill')) {
-      mapInstance.addLayer({
-        id: 'estados-fill',
-        type: 'fill',
-        source: 'estados-mexico',
-        filter: ['in', ['get', 'name'], ['literal', estadosDelTerritorio]],
-        paint: {
-          'fill-color': '#808080',
-          'fill-opacity': 0.25
-        }
-      }, capaReferencia)
-    }
-
-    // Agregar capa de contorno café
-    if (!mapInstance.getLayer('estados-highlight')) {
-      mapInstance.addLayer({
-        id: 'estados-highlight',
-        type: 'line',
-        source: 'estados-mexico',
-        filter: ['in', ['get', 'name'], ['literal', estadosDelTerritorio]],
-        paint: {
-          'line-color': '#8B4513',
-          'line-width': 2.5,
-          'line-opacity': 0.9
-        }
-      }, capaReferencia)
-    }
-
-    estadosLayerAdded = true
-    console.log('✅ Contornos de estados agregados')
-
-    // Ajustar vista
-    ajustarVistaAEstados(mapInstance, estadosGeoJsonData, estadosDelTerritorio)
-
+    await dibujarContornos(mapInstance, estadosDelTerritorio)
   } catch (err) {
     console.error('❌ Error al cargar contornos de estados:', err)
   }
@@ -1002,6 +968,9 @@ const quitarContornosEstados = () => {
     }
     if (map.getLayer('estados-highlight')) {
       map.removeLayer('estados-highlight')
+    }
+    if (map.getLayer('estados-casing')) {
+      map.removeLayer('estados-casing')
     }
     if (map.getLayer('estados-outline-inner')) {
       map.removeLayer('estados-outline-inner')
@@ -1546,120 +1515,15 @@ const determinarTipoActividad = (actividad) => {
 // Función para cargar y mostrar los contornos de estados según el territorio del admin
 const cargarContornosEstados = async (mapInstance) => {
   try {
-    // Obtener el territorio del admin actual
+    // Solo para quien tiene el territorio fijo
     const territorioAdmin = authService.getTerritorio()
-
-    // Si no es admin territorial, no mostrar contornos
-    if (!territorioAdmin) {
-      console.log('📍 Admin global - no se muestran contornos de estados')
-      return
-    }
-
-    // Obtener los estados correspondientes al territorio
+    if (!territorioAdmin) return
     const estadosDelTerritorio = TERRITORIOS_ESTADOS[territorioAdmin]
-
     if (!estadosDelTerritorio || estadosDelTerritorio.length === 0) {
       console.log(`⚠️ No se encontraron estados para el territorio: ${territorioAdmin}`)
       return
     }
-
-    console.log(`📍 Admin territorial de "${territorioAdmin}" - Mostrando estados: ${estadosDelTerritorio.join(', ')}`)
-
-    // Evitar agregar la capa múltiples veces
-    if (estadosLayerAdded) {
-      console.log('📍 Capa de estados ya existe, actualizando filtro...')
-      // Actualizar el filtro de las capas existentes
-      const filtroEstados = [
-        'in',
-        ['get', 'name'],
-        ['literal', estadosDelTerritorio]
-      ]
-      if (mapInstance.getLayer('estados-highlight')) {
-        mapInstance.setFilter('estados-highlight', filtroEstados)
-      }
-      if (mapInstance.getLayer('estados-fill')) {
-        mapInstance.setFilter('estados-fill', filtroEstados)
-      }
-      if (mapInstance.getLayer('estados-outline-inner')) {
-        mapInstance.setFilter('estados-outline-inner', filtroEstados)
-      }
-      return
-    }
-
-    // Cargar el GeoJSON de estados de México
-    console.log('🗺️ Cargando GeoJSON de estados de México...')
-    const response = await fetch(MEXICO_STATES_GEOJSON_URL)
-
-    if (!response.ok) {
-      throw new Error(`Error al cargar GeoJSON: ${response.status}`)
-    }
-
-    const geojsonData = await response.json()
-    console.log('✅ GeoJSON cargado correctamente, estados encontrados:', geojsonData.features?.length)
-
-    // Debug: mostrar nombres de estados disponibles
-    if (geojsonData.features) {
-      const nombresEstados = geojsonData.features.map(f => f.properties.name)
-      console.log('📋 Estados en GeoJSON:', nombresEstados)
-    }
-
-    // Agregar fuente de datos de estados
-    if (!mapInstance.getSource('estados-mexico')) {
-      mapInstance.addSource('estados-mexico', {
-        type: 'geojson',
-        data: geojsonData
-      })
-    }
-
-    // Determinar la capa de referencia para agregar debajo de los puntos
-    const capaReferencia = mapInstance.getLayer('unclustered-point') ? 'unclustered-point' : undefined
-
-    // Agregar capa de relleno gris con transparencia
-    if (!mapInstance.getLayer('estados-fill')) {
-      mapInstance.addLayer({
-        id: 'estados-fill',
-        type: 'fill',
-        source: 'estados-mexico',
-        filter: [
-          'in',
-          ['get', 'name'],
-          ['literal', estadosDelTerritorio]
-        ],
-        paint: {
-          'fill-color': '#808080', // Gris medio
-          'fill-opacity': 0.25 // Un poco más fuerte
-        }
-      }, capaReferencia) // Agregar debajo de los puntos si existe
-    }
-
-    // Agregar capa de contorno café preciso
-    if (!mapInstance.getLayer('estados-highlight')) {
-      mapInstance.addLayer({
-        id: 'estados-highlight',
-        type: 'line',
-        source: 'estados-mexico',
-        filter: [
-          'in',
-          ['get', 'name'],
-          ['literal', estadosDelTerritorio]
-        ],
-        paint: {
-          'line-color': '#8B4513', // Café medio (SaddleBrown)
-          'line-width': 2.5, // Más delgado
-          'line-opacity': 0.9
-        }
-      }, capaReferencia) // Agregar debajo de los puntos si existe
-    }
-
-    // Eliminar la segunda capa de contorno (ya no es necesaria con línea más fina)
-    // La capa principal es suficiente para un contorno preciso y elegante
-
-    estadosLayerAdded = true
-    console.log('✅ Contornos de estados agregados correctamente')
-
-    // Ajustar el zoom para mostrar los estados del territorio
-    ajustarVistaAEstados(mapInstance, geojsonData, estadosDelTerritorio)
-
+    await dibujarContornos(mapInstance, estadosDelTerritorio)
   } catch (err) {
     console.error('❌ Error al cargar contornos de estados:', err)
   }
@@ -2235,7 +2099,7 @@ const actualizarPuntosMapa = (datos) => {
     uidsVistos = new Set(uidsAhora)
 
     // Ajustar mapa para mostrar todos los puntos (solo al cargar o cuando cambia el filtro)
-    if (features.length > 0 && ajustarVistaPendiente) {
+    if (features.length > 0 && ajustarVistaPendiente && !estadosLayerAdded) {
       ajustarVistaPendiente = false
       // Crear límites para contener todos los puntos
       // Se encuadra sobre los puntos dentro de México; si ninguno lo está, sobre todos

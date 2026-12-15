@@ -409,7 +409,7 @@ const TERRITORIOS_ESTADOS = {
   'Tapachula': ['Chiapas'],
   'Teapa': ['Tabasco'],
   'Tlaxcala / Estado de México': ['Tlaxcala', 'Estado de México'],
-  'Tzucacab / Opb': ['Quintana Roo'],
+  'Tzucacab / Opb': ['Yucatán', 'Quintana Roo'],  // Tzucacab (Yucatán) y Othón P. Blanco (Quintana Roo)
   'Xpujil': ['Campeche'],
   'Oficinas Centrales': ['Ciudad de México']
 }
