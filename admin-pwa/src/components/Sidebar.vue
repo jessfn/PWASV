@@ -964,9 +964,9 @@ const onLeave = (el) => {
 }
 .plant { width: 56px; height: 56px; }
 .bt { text-align: center; }
-.bt b { font-size: 17.5px; }
-.bt b span { font-size: 8.5px; letter-spacing: 0.24em; margin-bottom: 4px; color: #c8f7d6; -webkit-text-fill-color: #c8f7d6; }
-.sv-pill { margin-top: 9px; padding: 3px 10px 3px 7px; font-size: 10px; }
+.bt b { font-size: 17.5px; line-height: 1.3; padding-bottom: 2px; }
+.bt b span { font-size: 8.5px; line-height: 1; letter-spacing: 0.24em; margin-bottom: -1px; color: #c8f7d6; -webkit-text-fill-color: #c8f7d6; }
+.sv-pill { margin-top: 5px; padding: 3px 10px 3px 7px; font-size: 10px; }
 .sv-pill svg { width: 11px; height: 11px; }
 
 /* Menú reducido: solo la insignia, sin recuadro */
@@ -991,8 +991,8 @@ const onLeave = (el) => {
   .plantbox { width: 54px; height: 54px; margin-bottom: 7px; }
   .plant { width: 44px; height: 44px; }
   .bt b { font-size: 15.5px; }
-  .bt b span { font-size: 8px; margin-bottom: 2px; }
-  .sv-pill { margin-top: 6px; padding: 2px 9px 2px 6px; font-size: 9.5px; }
+  .bt b span { font-size: 8px; margin-bottom: -1px; }
+  .sv-pill { margin-top: 4px; padding: 2px 9px 2px 6px; font-size: 9.5px; }
   .rail .sb-brand { padding: 0; margin: 2px 0 8px; }
   .rail .plantbox { width: 46px; height: 46px; margin: 0; }
   .rail .plant { width: 38px; height: 38px; }
