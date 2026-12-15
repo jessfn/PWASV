@@ -69,11 +69,11 @@
           <div class="vp-body">
             <section class="vp-resumen">
               <div class="vp-kpi">
-                <b :key="totalPuntosEnMapa" class="vp-num">{{ totalPuntosEnMapa }}</b>
+                <ContadorAnimado tag="b" :valor="totalPuntosEnMapa" :mostrar-delta="mostrarDeltas" />
                 <small>ubicaciones en el mapa</small>
               </div>
               <div class="vp-kpi">
-                <b class="vp-num">{{ totalUsuariosRegistrados }}</b>
+                <ContadorAnimado tag="b" :valor="totalUsuariosRegistrados" :mostrar-delta="mostrarDeltas" />
                 <small>usuarios registrados</small>
               </div>
             </section>
@@ -122,7 +122,7 @@
                 >
                   <i class="vp-dot"></i>
                   <span class="vp-capa-nombre">{{ c.nombre }}</span>
-                  <em :key="c.cuenta" class="vp-num">{{ c.cuenta }}</em>
+                  <ContadorAnimado tag="em" :valor="c.cuenta" :mostrar-delta="mostrarDeltas" pos-delta="izq" />
                 </button>
               </div>
             </section>
@@ -453,6 +453,7 @@
 import { ref, reactive, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Sidebar from '../components/Sidebar.vue'
+import ContadorAnimado from '../components/ContadorAnimado.vue'
 import axios from 'axios'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -658,6 +659,15 @@ let estadosGeoJsonData = null
 // Variables de filtrado como en VisorView.vue
 const filtroTipo = ref('')
 const busqueda = ref('')           // texto: nombre o correo del usuario
+// +N / −N junto a los contadores: solo cuando el cambio viene de una actualización de datos (no de un filtro)
+const mostrarDeltas = ref(false)
+let temporizadorDeltas = null
+let primeraCargaDatos = true
+const avisarCambioDeDatos = () => {
+  mostrarDeltas.value = true
+  clearTimeout(temporizadorDeltas)
+  temporizadorDeltas = setTimeout(() => { mostrarDeltas.value = false }, 2600)
+}
 const conteos = reactive({ entrada: 0, salida: 0, campo: 0, gabinete: 0, general: 0 })
 const calcularConteos = (lista) => {
   const cuentas = { entrada: 0, salida: 0, campo: 0, gabinete: 0, general: 0 }
@@ -1136,6 +1146,8 @@ const cargarDatos = async (opciones = {}) => {
     if (!territorioSeleccionado.value) totalUsuariosRegistrados.value = (esFacilitadorVisor ? idsPermitidos.size : usuariosEnAlcance.length).toLocaleString('es')
 
     // Guardar datos originales para filtrado posterior (territorio, actividad y búsqueda)
+    if (!primeraCargaDatos) avisarCambioDeDatos()
+    primeraCargaDatos = false
     datosMapaOriginales = [...ultimasActividades]
 
     // Si el mapa ya está listo se vuelven a aplicar los filtros activos; si no, se aplican al terminar de cargar
