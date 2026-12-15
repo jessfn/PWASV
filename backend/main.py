@@ -5989,6 +5989,93 @@ async def debug_tiempo_actual():
     except Exception as e:
         return {"error": str(e)}
 
+# ---------------------------------------------------------------------------
+# VISOR DE MAPA: última ubicación de hoy por persona, en UNA sola consulta ligera.
+# Antes el visor bajaba 5,000 registros + 20,000 asistencias + toda la lista de
+# usuarios (dos veces) + un GET por cada persona, solo para usar lo de hoy.
+# ---------------------------------------------------------------------------
+_VISOR_CANDIDATOS_SQL = """
+    WITH hoy AS (SELECT date_trunc('day', now() AT TIME ZONE 'America/Mexico_City') AS d0),
+    cand AS (
+        SELECT 'registro'::text AS origen, r.id, r.usuario_id, r.tipo_actividad::text AS tipo, r.fecha_hora AS ts,
+               r.latitud::float8 AS lat, r.longitud::float8 AS lng, r.foto_url::text AS foto, r.descripcion::text AS descr
+        FROM registros r, hoy
+        WHERE r.fecha_hora >= hoy.d0 AND r.fecha_hora < hoy.d0 + interval '1 day'
+        UNION ALL
+        SELECT 'entrada', a.id, a.usuario_id, 'entrada', a.hora_entrada,
+               a.latitud_entrada::float8, a.longitud_entrada::float8, a.foto_entrada_url::text,
+               COALESCE(a.descripcion_entrada, 'Entrada registrada')
+        FROM asistencias a, hoy
+        WHERE a.hora_entrada >= hoy.d0 AND a.hora_entrada < hoy.d0 + interval '1 day'
+        UNION ALL
+        SELECT 'salida', a.id, a.usuario_id, 'salida', a.hora_salida,
+               a.latitud_salida::float8, a.longitud_salida::float8, a.foto_salida_url::text,
+               COALESCE(a.descripcion_salida, 'Salida registrada')
+        FROM asistencias a, hoy
+        WHERE a.hora_salida >= hoy.d0 AND a.hora_salida < hoy.d0 + interval '1 day'
+    ),
+    valido AS (
+        SELECT * FROM cand
+        WHERE lat IS NOT NULL AND lng IS NOT NULL AND NOT (lat = 0 AND lng = 0)
+          AND abs(lat) <= 90 AND abs(lng) <= 180
+    )
+"""
+
+@app.get("/visor/ubicaciones")
+def visor_ubicaciones(territorio: str = None):
+    """Última actividad de HOY (hora CDMX) por persona, con su nombre/territorio, más conteos de usuarios."""
+    try:
+        filtro = " AND u.territorio = %s" if territorio else ""
+        pr = (territorio,) if territorio else None
+
+        filas = ejecutar_consulta_segura(
+            _VISOR_CANDIDATOS_SQL + """
+            SELECT DISTINCT ON (c.usuario_id)
+                   c.origen, c.id, c.usuario_id, c.tipo, c.ts, c.lat, c.lng, c.foto, c.descr,
+                   u.nombre_completo, u.correo, u.cargo, u.territorio
+            FROM valido c JOIN usuarios u ON u.id = c.usuario_id
+            WHERE TRUE""" + filtro + """
+            ORDER BY c.usuario_id, c.ts DESC, c.id DESC""", pr, fetch_type='all') or []
+
+        sin = ejecutar_consulta_segura(
+            _VISOR_CANDIDATOS_SQL + """
+            SELECT DISTINCT c.usuario_id
+            FROM cand c JOIN usuarios u ON u.id = c.usuario_id
+            WHERE TRUE""" + filtro + """
+              AND c.usuario_id NOT IN (SELECT usuario_id FROM valido WHERE usuario_id IS NOT NULL)""",
+            pr, fetch_type='all') or []
+
+        por_terr = ejecutar_consulta_segura(
+            "SELECT COALESCE(territorio, ''), COUNT(*) FROM usuarios"
+            + (" WHERE territorio = %s" if territorio else "") + " GROUP BY 1", pr, fetch_type='all') or []
+
+        puntos = []
+        for f in filas:
+            origen, rid, uid, tipo, ts, lat, lng, foto, descr, nombre, correo, cargo, terr = f
+            puntos.append({
+                "id": rid if origen == 'registro' else f"{origen}_{rid}",
+                "usuario_id": uid,
+                "tipo_actividad": tipo or 'campo',
+                "fecha_hora": (ts.isoformat() + "-06:00") if ts else None,
+                "latitud": lat,
+                "longitud": lng,
+                "foto_url": foto,
+                "descripcion": descr or "",
+                "usuario": {"id": uid, "nombre_completo": nombre, "correo": correo, "cargo": cargo, "territorio": terr},
+            })
+        por_territorio = {t: int(n) for t, n in por_terr if t}
+        return {
+            "puntos": puntos,
+            "sin_ubicacion_ids": [r[0] for r in sin],
+            "total_usuarios": int(sum(n for _, n in por_terr)),
+            "por_territorio": por_territorio,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ Error en /visor/ubicaciones: {e}")
+        raise HTTPException(status_code=500, detail=f"Error al obtener ubicaciones: {str(e)}")
+
 @app.get("/asistencias")
 async def obtener_historial_asistencias(usuario_id: int = None, limit: int = None, offset: int = 0, territorio: str = None, fecha: str = None, fecha_inicio: str = None, fecha_fin: str = None):
     try:
