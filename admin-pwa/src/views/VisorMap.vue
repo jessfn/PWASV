@@ -2438,6 +2438,35 @@ const logout = () => {
   router.push('/login');
 }
 
+// ---------------------------------------------------------------------------
+// TIEMPO REAL: cada pocos segundos se consulta una "huella" mínima de la actividad
+// de hoy; si cambió (actividad, entrada o salida nueva) se recargan al instante
+// puntos, colores y contadores, sin recargar la página.
+// ---------------------------------------------------------------------------
+let ultimaHuella = null
+let revisando = false
+const revisarCambios = async () => {
+  if (revisando || cargaEnProceso || !mapInitialized.value) return
+  if (document.visibilityState !== 'visible' || !navigator.onLine) return
+  revisando = true
+  try {
+    const terr = authService.getTerritorioFilter()
+    const r = await axios.get(`${API_URL}/visor/huella` + (terr ? `?territorio=${encodeURIComponent(terr)}` : ''), { timeout: 8000 })
+    const h = r.data?.huella
+    if (h && h !== ultimaHuella) {
+      const hubo = ultimaHuella !== null
+      ultimaHuella = h
+      if (hubo) {
+        ultimaCarga = 0
+        await cargarDatos({ soloActividad: true })
+        cargarEstadisticasDiaActual().catch(() => {})
+      }
+    }
+  } catch (e) { /* sin conexión momentánea: se reintenta en el siguiente ciclo */ }
+  finally { revisando = false }
+}
+const alVolverVisible = () => { if (document.visibilityState === 'visible') revisarCambios() }
+
 // Ciclo de vida del componente
 onMounted(async () => {
   console.log('🚀 VisorMap iniciando...')
@@ -2483,17 +2512,17 @@ onMounted(async () => {
 
   // Actualización automática cada minuto mientras la pestaña está visible y hay conexión:
   // los puntos nuevos entran con su onda, sin mover la vista del mapa
-  temporizadorActualizacion = setInterval(() => {
-    if (document.visibilityState === 'visible' && navigator.onLine && !cargaEnProceso && mapInitialized.value) {
-      cargarDatos({ soloActividad: true })
-    }
-  }, 60000)
+  temporizadorActualizacion = setInterval(revisarCambios, 4000)
+  document.addEventListener('visibilitychange', alVolverVisible)
+  window.addEventListener('online', revisarCambios)
 
   console.log('✅ VisorMap inicializado completamente')
 });
 
 onUnmounted(() => {
   if (temporizadorActualizacion) { clearInterval(temporizadorActualizacion); temporizadorActualizacion = null }
+  document.removeEventListener('visibilitychange', alVolverVisible)
+  window.removeEventListener('online', revisarCambios)
   clearTimeout(temporizadorBusqueda)
   cancelAnimationFrame(animPulso)
   if (observadorTamano) { observadorTamano.disconnect(); observadorTamano = null; }

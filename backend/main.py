@@ -6020,6 +6020,31 @@ _VISOR_CANDIDATOS_SQL = """
     )
 """
 
+@app.get("/visor/huella")
+def visor_huella(territorio: str = None):
+    """Huella muy barata de la actividad de hoy: cambia cuando hay una actividad, entrada o salida nueva."""
+    try:
+        d0 = (datetime.utcnow() - _dt.timedelta(hours=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+        pr = {"d0": d0, "d1": d0 + _dt.timedelta(days=1), "f0": (d0 - _dt.timedelta(days=1)).date()}
+        j = ""
+        w = ""
+        if territorio:
+            j = " JOIN usuarios u ON u.id = {t}.usuario_id"
+            w = " AND u.territorio = %(terr)s"
+            pr["terr"] = territorio
+        r = ejecutar_consulta_segura(
+            "SELECT COUNT(*), COALESCE(MAX(r.id), 0) FROM registros r" + j.format(t="r")
+            + " WHERE r.fecha_hora >= %(d0)s AND r.fecha_hora < %(d1)s" + w, pr, fetch_type='one') or (0, 0)
+        a = ejecutar_consulta_segura(
+            "SELECT COUNT(a.hora_entrada), COUNT(a.hora_salida), COALESCE(MAX(a.hora_entrada)::text, ''), COALESCE(MAX(a.hora_salida)::text, '') FROM asistencias a" + j.format(t="a")
+            + " WHERE a.fecha >= %(f0)s AND ((a.hora_entrada >= %(d0)s AND a.hora_entrada < %(d1)s) OR (a.hora_salida >= %(d0)s AND a.hora_salida < %(d1)s))" + w,
+            pr, fetch_type='one') or (0, 0, '', '')
+        return {"huella": f"{r[0]}-{r[1]}-{a[0]}-{a[1]}-{a[2]}-{a[3]}"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
 @app.get("/visor/ubicaciones")
 def visor_ubicaciones(territorio: str = None):
     """Última actividad de HOY (hora CDMX) por persona, con su nombre/territorio, más conteos de usuarios."""
