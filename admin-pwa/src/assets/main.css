@@ -103,3 +103,13 @@ body {
         font-size: 13px;
     }
 }
+
+/* ===== Contenido junto a la barra lateral (ancho variable: 272px desplegada / 84px reducida) ===== */
+.main-content,
+.apple-main-content,
+.firmas-main {
+    margin-left: var(--sb-w, 272px) !important;
+    width: calc(100vw - var(--sb-w, 272px)) !important;
+    max-width: none;
+    transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
