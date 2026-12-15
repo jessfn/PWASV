@@ -643,7 +643,9 @@ import asistenciasService from '../services/asistenciasService.js'
 import { estadisticasService } from '../services/estadisticasService.js'
 import authService from '../services/authService.js'
 
-// Mapa base: OpenStreetMap (teselas raster, sin clave de acceso)
+// Mapa base: OpenStreetMap con relieve (sombreado + terreno 3D). Sin claves de acceso.
+//  - Calles y nombres: teselas de OpenStreetMap
+//  - Elevación: AWS Terrain Tiles (formato terrarium), públicas
 const ESTILO_OSM = {
   version: 8,
   sources: {
@@ -653,9 +655,31 @@ const ESTILO_OSM = {
       tileSize: 256,
       maxzoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    },
+    relieve: {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      encoding: 'terrarium',
+      tileSize: 256,
+      maxzoom: 15,
+      attribution: 'Relieve: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>'
     }
   },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
+  layers: [
+    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.15, 'raster-contrast': 0.05 } },
+    {
+      id: 'sombreado',
+      type: 'hillshade',
+      source: 'relieve',
+      minzoom: 5.5,
+      paint: {
+        'hillshade-exaggeration': 0.55,
+        'hillshade-shadow-color': '#2c3a2a',
+        'hillshade-highlight-color': '#ffffff',
+        'hillshade-accent-color': '#5b6b4f'
+      }
+    }
+  ]
 }
 
 const router = useRouter()
@@ -689,6 +713,8 @@ const alternarPanel = () => {
   try { localStorage.setItem('visor_panel', panelVisible.value ? '1' : '0') } catch (e) { /* sin almacenamiento */ }
 }
 let observadorTamano = null
+// Márgenes al encuadrar puntos: deja libres el encabezado y el panel flotantes
+const paddingVista = () => ({ top: 110, bottom: 50, left: panelVisible.value ? 330 : 50, right: 60 })
 
 // Referencias al mapa y capas
 let map = null
@@ -1745,7 +1771,7 @@ const ajustarVistaAEstados = (mapInstance, geojsonData, estadosDelTerritorio) =>
       console.log('🎯 Ajustando vista a bounds:', bounds)
       
       mapInstance.fitBounds(bounds, {
-        padding: { top: 50, bottom: 50, left: 50, right: 50 },
+        padding: paddingVista(),
         duration: 1000,
         maxZoom: 8
       })
@@ -1791,21 +1817,54 @@ const inicializarMapa = (datos) => {
       center: [-99.1332, 19.4326], // Centro inicial en Ciudad de México
       zoom: 5, // Zoom inicial más cercano
       maxZoom: 19,
-      pitchWithRotate: false, // Limitar inclinación para mejor rendimiento
+      pitch: 50, // vista inclinada para apreciar el relieve
+      maxPitch: 75,
+      pitchWithRotate: true,
       attributionControl: false,
       cooperativeGestures: false, // Desactivamos para permitir scroll normal con el mouse
       scrollZoom: true, // Habilitamos zoom con rueda del mouse
-      dragRotate: false, // Desactivamos rotación con arrastre para una experiencia más intuitiva
+      dragRotate: true, // clic derecho + arrastrar (o Ctrl + arrastrar) para girar e inclinar
       fadeDuration: 300   // Transiciones suaves
     });
     
     // Añadir controles de navegación mejorados con zoom visible
     map.addControl(new maplibregl.NavigationControl({
       showCompass: true, // Mostramos la brújula para orientación
-      visualizePitch: false, // No mostrar el control de inclinación para simplificar
+      visualizePitch: true, // la brújula muestra la inclinación
       showZoom: true // Asegurarnos que los botones de zoom sean visibles
     }), 'top-right'); // Movemos a la esquina superior derecha para mejor visibilidad
     
+    // Botón para alternar entre vista inclinada (relieve) y vista plana
+    class Control3D {
+      onAdd(m) {
+        this._map = m
+        this._c = document.createElement('div')
+        this._c.className = 'maplibregl-ctrl maplibregl-ctrl-group'
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.title = 'Alternar vista 3D / plana'
+        b.setAttribute('aria-label', 'Alternar vista 3D / plana')
+        b.style.cssText = 'font-weight:700;font-size:12px;width:29px;height:29px;'
+        const pintar = () => { b.textContent = m.getPitch() > 5 ? '2D' : '3D' }
+        b.onclick = () => m.easeTo({ pitch: m.getPitch() > 5 ? 0 : 55, bearing: m.getPitch() > 5 ? 0 : m.getBearing(), duration: 600 })
+        m.on('pitchend', pintar); pintar()
+        this._c.appendChild(b)
+        return this._c
+      }
+      onRemove() { this._c.remove(); this._map = undefined }
+    }
+    map.addControl(new Control3D(), 'top-right')
+
+    // El terreno 3D solo se activa al acercarse: en la vista de todo el país el fondo marino se deformaría
+    let relieveActivo = false
+    const ajustarRelieve = () => {
+      const z = map.getZoom()
+      if (!relieveActivo && z >= 6.5) { map.setTerrain({ source: 'relieve', exaggeration: 1.3 }); relieveActivo = true }
+      else if (relieveActivo && z < 5.5) { map.setTerrain(null); relieveActivo = false }
+    }
+    map.on('zoom', ajustarRelieve)
+    map.on('load', ajustarRelieve)
+
     // Añadir mensaje sobre el uso de la rueda del mouse
     const zoomHelpElement = document.createElement('div');
     zoomHelpElement.className = 'map-zoom-help';
@@ -1816,7 +1875,7 @@ const inicializarMapa = (datos) => {
           <path d="M12 16v-4"></path>
           <path d="M12 8h.01"></path>
         </svg>
-        <span>Use la rueda del ratón para acercar/alejar</span>
+        <span>Rueda: zoom · Clic derecho + arrastrar: inclinar y girar</span>
       </div>
     `;
     map.getContainer().appendChild(zoomHelpElement);
@@ -2203,7 +2262,7 @@ const actualizarPuntosMapa = (datos) => {
       
       // Ajustar vista a los límites calculados
       map.fitBounds(bounds, {
-        padding: { top: 50, bottom: 50, left: 50, right: 50 },
+        padding: paddingVista(),
         maxZoom: 15
       });
     }
