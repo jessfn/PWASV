@@ -173,84 +173,20 @@
 
           <!-- Popup personalizado -->
           <div v-show="showCustomPopup"
-               class="custom-popup"
+               class="custom-popup pp"
                :class="'popup-' + popupData.tipoClase"
-               :style="{ top: popupY + 'px', left: popupX + 'px' }">
-            <div class="popup-header">
-              <div class="popup-title">
-                <!-- Iconos según el tipo de actividad -->
-                <svg v-if="popupData.tipoClase === 'entrada'" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                  <polyline points="10 17 15 12 10 7"/>
-                  <line x1="15" y1="12" x2="3" y2="12"/>
-                </svg>
-                <svg v-else-if="popupData.tipoClase === 'salida'" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                  <polyline points="16 17 21 12 16 7"/>
-                  <line x1="21" y1="12" x2="9" y2="12"/>
-                </svg>
-                <svg v-else-if="popupData.tipoClase && (popupData.tipoClase.includes('campo') || popupData.tipoActividad === 'campo')" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 18h18"/>
-                  <path d="M8 14v-4"/>
-                  <path d="M12 14v-6"/>
-                  <path d="M16 14v-8"/>
-                </svg>
-                <svg v-else-if="popupData.tipoClase && (popupData.tipoClase.includes('gabinete') || popupData.tipoActividad === 'gabinete')" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                  <polyline points="14 2 14 8 20 8"/>
-                  <line x1="16" y1="13" x2="8" y2="13"/>
-                </svg>
-                <svg v-else-if="popupData.tipoClase === 'actividades-generales' || popupData.tipoActividad === 'actividades-generales'" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                </svg>
-                <svg v-else-if="popupData.tipoClase === 'registro-hoy'" class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                </svg>
-                <svg v-else class="popup-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="12" y1="8" x2="12" y2="12"/>
-                  <line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-                <strong>{{
-                  popupData.tipoActividad === 'campo' ? 'Actividad de Campo' :
-                  popupData.tipoActividad === 'gabinete' ? 'Actividad de Gabinete' :
-                  popupData.tipoActividad === 'entrada' ? 'Entrada' :
-                  popupData.tipoActividad === 'salida' ? 'Salida' :
-                  popupData.tipoActividad === 'oficina' ? 'Actividad de Oficina' :
-                  popupData.tipoActividad === 'registro' ? 'Registro de Actividad' :
-                  popupData.tipoActividad === 'actividades-generales' ? 'Actividad General' :
-                  popupData.tipoClase === 'campo' || popupData.tipoClase === 'campo-hoy' ? 'Actividad de Campo' :
-                  popupData.tipoClase === 'gabinete' || popupData.tipoClase === 'gabinete-hoy' ? 'Actividad de Gabinete' :
-                  popupData.tipoClase === 'actividades-generales' ? 'Actividad General' :
-                  popupData.tipoClase === 'entrada' ? 'Entrada' :
-                  popupData.tipoClase === 'salida' ? 'Salida' :
-                  popupData.tipoClase === 'registro-hoy' ? 'Registro de Hoy' :
-                  popupData.tipoClase === 'registro-antiguo' || popupData.tipoClase === 'antiguo' ? 'Registro Anterior' :
-                  'Actividad'
-                }}</strong>
-              </div>
-
-              <button class="popup-close-btn" @click="cerrarPopup" title="Cerrar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
+               :style="{ top: popupY + 'px', left: popupX + 'px', '--pc': infoPopup.color }">
+            <div class="pp-head">
+              <span class="pp-dot"></span>
+              <span class="pp-tipo">{{ infoPopup.label }}</span>
+              <span class="pp-hace">{{ popupData.hace }}</span>
+              <button class="pp-x" @click="cerrarPopup" title="Cerrar" aria-label="Cerrar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
-            <div class="popup-body">
-              <!-- Información básica del usuario -->
-              <div class="popup-row">
-                <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                  <circle cx="12" cy="7" r="4"/>
-                </svg>
-                <div class="popup-usuario-info">
-                  <div class="popup-usuario">{{ popupData.usuario }}</div>
-                  <div class="popup-correo" v-if="popupData.correoUsuario">
-                    <span class="popup-correo-texto">{{ popupData.correoUsuario }}</span>
-                  </div>
-                </div>
-              </div>
+            <div class="pp-body">
+              <div class="pp-usuario">{{ popupData.usuario }}</div>
+              <div class="pp-correo" v-if="popupData.correoUsuario">{{ popupData.correoUsuario }}</div>
 
               <!-- Información expandida -->
               <div v-if="popupData.expandido" class="popup-expanded-content">
@@ -373,48 +309,24 @@
                 </div>
               </div>
 
-              <!-- Coordenadas (solo visible cuando NO expandido) -->
-              <div v-if="!popupData.expandido" class="popup-row">
-                <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                  <circle cx="12" cy="10" r="3"/>
-                </svg>
-                <div class="popup-coordenadas">{{ popupData.coordenadasTexto }}</div>
+              <div class="pp-chips">
+                <span class="pp-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>{{ popupData.fechaFormateada }}</span>
+                <span class="pp-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>{{ popupData.horaFormateada }}</span>
               </div>
-
-              <!-- Fecha y hora con iconos -->
-              <div class="popup-datetime-section">
-                <div class="popup-row">
-                  <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
-                  <div class="popup-fecha">{{ popupData.fechaFormateada }}</div>
-                </div>
-                <div class="popup-row">
-                  <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12,6 12,12 16,14"/>
-                  </svg>
-                  <div class="popup-hora">{{ popupData.horaFormateada }}</div>
-                </div>
-              </div>
+              <button v-if="!popupData.expandido" class="pp-coords" @click="copiarCoordenadas" title="Copiar coordenadas">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>{{ popupData.coordenadasTexto }}</span>
+                <em>{{ coordCopiadas ? 'Copiado' : 'Copiar' }}</em>
+              </button>
             </div>
-            <div class="popup-footer">
-              <button class="popup-btn" @click="toggleDetallesRegistro">
-                <svg class="popup-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path v-if="!popupData.expandido" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle v-if="!popupData.expandido" cx="12" cy="12" r="3"/>
-                  <path v-else d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                  <path v-if="popupData.expandido" d="M1 1l22 22"/>
-                </svg>
-                {{ popupData.expandido ? 'Ocultar detalles' : 'Ver más detalles' }}
+            <div class="pp-foot">
+              <button class="pp-det" @click="toggleDetallesRegistro">
+                {{ popupData.expandido ? 'Ocultar detalles' : 'Detalles' }}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline :points="popupData.expandido ? '18 15 12 9 6 15' : '9 18 15 12 9 6'"/></svg>
               </button>
             </div>
             <!-- Flecha indicadora que apunta al punto en el mapa -->
-            <div class="popup-arrow"></div>
+            <div class="pp-arrow"></div>
           </div>
         </div>
         </div><!-- Cierre de mapa-wrapper -->
@@ -578,6 +490,28 @@ let datosMapaOriginales = []
 
 // Estado del popup personalizado
 const showCustomPopup = ref(false)
+const COLORES_POPUP = {
+  entrada: ['Entrada', '#1d4ed8'], salida: ['Salida', '#dc2626'],
+  campo: ['Actividad de campo', '#22a745'], gabinete: ['Actividad de gabinete', '#f08a00'],
+  general: ['Actividad general', '#9333ea']
+}
+const infoPopup = computed(() => {
+  const t = `${popupData.value.tipoActividad || ''} ${popupData.value.tipoClase || ''}`
+  const k = t.includes('entrada') ? 'entrada' : t.includes('salida') ? 'salida' : t.includes('campo') ? 'campo' : t.includes('gabinete') ? 'gabinete' : 'general'
+  return { label: COLORES_POPUP[k][0], color: COLORES_POPUP[k][1] }
+})
+const tiempoRelativo = (d) => {
+  const min = Math.round((Date.now() - d.getTime()) / 60000)
+  if (!Number.isFinite(min) || min < 0) return ''
+  if (min < 1) return 'ahora mismo'
+  if (min < 60) return `hace ${min} min`
+  const h = Math.floor(min / 60)
+  return h < 24 ? `hace ${h} h${min % 60 ? ' ' + (min % 60) + ' min' : ''}` : ''
+}
+const coordCopiadas = ref(false)
+const copiarCoordenadas = async () => {
+  try { await navigator.clipboard.writeText(popupData.value.coordenadasTexto); coordCopiadas.value = true; setTimeout(() => { coordCopiadas.value = false }, 1500) } catch (e) { /* sin permiso de portapapeles */ }
+}
 const popupX = ref(0)
 const popupY = ref(0)
 
@@ -1696,6 +1630,7 @@ const inicializarMapa = (datos) => {
             fecha: fechaCompleta.toLocaleString('es-ES'), // Mantener para compatibilidad
             fechaFormateada: fechaFormateada,
             horaFormateada: horaFormateada,
+            hace: tiempoRelativo(fechaCompleta),
             tipoActividad: tipoActividad,
             tipoClase: props.tipo_actividad_original || props.tipo_actividad,
             coordenadasTexto: `${coordinates[1].toFixed(6)}, ${coordinates[0].toFixed(6)}`,
@@ -6178,6 +6113,43 @@ watch(filtroTipo, () => {
 .vp-sub { margin-top: 14px; }
 .vp-aviso { margin: 0; padding: 9px 12px; border-radius: 14px; background: rgba(245, 158, 11, 0.16); color: #8a5a06; font-size: 12px; font-weight: 600; line-height: 1.35; }
 .vp-aviso--suave { background: rgba(100, 116, 139, 0.14); color: #475569; font-weight: 500; }
+/* ============================================================
+   POPUP DEL PUNTO (compacto): borde del color de la actividad
+   ============================================================ */
+.custom-popup.pp {
+  width: 290px; max-width: 92vw; min-width: 0;
+  background: rgba(255, 255, 255, 0.96) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  border: 1.5px solid color-mix(in srgb, var(--pc) 60%, white) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 14px 36px rgba(15, 30, 20, 0.22), 0 0 0 4px color-mix(in srgb, var(--pc) 12%, transparent) !important;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  color: #1c2a1f; overflow: visible;
+}
+.custom-popup.pp:has(.popup-expanded-content) { width: min(640px, 92vw); max-width: none; }
+.pp-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0 16px; }
+.pp-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 20%, transparent); flex: none; }
+.pp-tipo { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--pc) 80%, black); letter-spacing: 0.01em; }
+.pp-hace { margin-left: auto; font-size: 11.5px; color: #6b7a6f; white-space: nowrap; }
+.pp-x { width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent; color: #6b7a6f; display: grid; place-items: center; cursor: pointer; transition: background 0.15s; flex: none; }
+.pp-x:hover { background: rgba(0, 0, 0, 0.07); }
+.pp-x svg { width: 13px; height: 13px; }
+.pp-body { padding: 8px 16px 4px; display: flex; flex-direction: column; gap: 8px; }
+.pp-usuario { font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.pp-correo { margin-top: -5px; font-size: 12px; color: #6b7a6f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--pc) 10%, #f3f5f3); font-size: 12px; font-weight: 600; color: #2a3a2e; font-variant-numeric: tabular-nums; }
+.pp-chip svg { width: 13px; height: 13px; color: color-mix(in srgb, var(--pc) 85%, black); }
+.pp-coords { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 10px; border: 0; border-radius: 11px; background: #f3f6f3; font: inherit; font-size: 12px; color: #4b5a4f; cursor: pointer; text-align: left; transition: background 0.15s; }
+.pp-coords:hover { background: #e9efe9; }
+.pp-coords svg { width: 14px; height: 14px; flex: none; }
+.pp-coords span { flex: 1; font-variant-numeric: tabular-nums; }
+.pp-coords em { font-style: normal; font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--pc) 80%, black); }
+.pp-foot { margin: 6px 16px 0; padding: 8px 0 11px; border-top: 1px solid rgba(0, 0, 0, 0.07); display: flex; justify-content: flex-end; }
+.pp-det { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 2px 0 2px 6px; font: inherit; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--pc) 78%, black); cursor: pointer; }
+.pp-det svg { width: 14px; height: 14px; transition: transform 0.18s; }
+.pp-det:hover svg { transform: translateX(2px); }
+.pp-arrow { position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; background: rgba(255, 255, 255, 0.96); border-right: 1.5px solid color-mix(in srgb, var(--pc) 60%, white); border-bottom: 1.5px solid color-mix(in srgb, var(--pc) 60%, white); transform: translateX(-50%) rotate(45deg); border-bottom-right-radius: 4px; }
 </style>
 
 <style>
