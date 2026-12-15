@@ -508,6 +508,43 @@ const tiempoRelativo = (d) => {
   const h = Math.floor(min / 60)
   return h < 24 ? `hace ${h} h${min % 60 ? ' ' + (min % 60) + ' min' : ''}` : ''
 }
+const armarPopupData = (props, coordinates) => {
+  const fechaCompleta = new Date(props.fecha_hora)
+  const tipoActividad = props.tipo_actividad_original || props.tipo_actividad || 'registro'
+  return {
+    coordinates,
+    usuario: props.nombre || `Usuario ${props.usuario_id}`,
+    correoUsuario: props.correo || '',
+    fecha: fechaCompleta.toLocaleString('es-ES'),
+    fechaFormateada: fechaCompleta.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    horaFormateada: fechaCompleta.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).toLowerCase(),
+    hace: tiempoRelativo(fechaCompleta),
+    tipoActividad,
+    tipoClase: props.tipo_actividad_original || props.tipo_actividad,
+    coordenadasTexto: `${coordinates[1].toFixed(6)}, ${coordinates[0].toFixed(6)}`,
+    expandido: false,
+    registroId: props.id || props.registro_id || 'N/A',
+    usuarioId: props.usuario_id || 'N/A',
+    descripcion: props.descripcion || props.descripcion_entrada || props.descripcion_salida || '',
+    imagenUrl: obtenerUrlImagen(props),
+    precision: props.precision || props.accuracy || null,
+    estadoConexion: props.estado_conexion || (props.offline ? 'Offline' : 'Online'),
+    datosOriginales: props
+  }
+}
+// Tras cada actualización de datos el popup abierto se queda donde está; solo se actualiza si
+// esa persona tiene una actividad nueva, y se cierra únicamente si su punto ya no se muestra
+const sincronizarPopup = (features) => {
+  if (!showCustomPopup.value || !map) return
+  const f = features.find(x => String(x.properties.usuario_id) === String(popupData.value.usuarioId))
+  if (!f) { showCustomPopup.value = false; return }
+  if (f.properties.uid === popupData.value.datosOriginales?.uid) return
+  const expandido = popupData.value.expandido
+  popupData.value = { ...armarPopupData(f.properties, f.geometry.coordinates), expandido }
+  const p = map.project(f.geometry.coordinates)
+  popupX.value = p.x
+  popupY.value = p.y - 15
+}
 const coordCopiadas = ref(false)
 const copiarCoordenadas = async () => {
   try { await navigator.clipboard.writeText(popupData.value.coordenadasTexto); coordCopiadas.value = true; setTimeout(() => { coordCopiadas.value = false }, 1500) } catch (e) { /* sin permiso de portapapeles */ }
@@ -799,13 +836,13 @@ const actualizarEstadisticasConTerritorio = async () => {
 
 // Función para filtrar puntos del mapa por territorio (100% en memoria, instantáneo:
 // cada punto ya trae el territorio de su persona)
-const filtrarPuntosPorTerritorio = (territorio) => {
+const filtrarPuntosPorTerritorio = (territorio, opciones = {}) => {
   usuariosTerritorioIds = new Set(
     datosMapaOriginales.filter(p => p.usuario?.territorio === territorio).map(p => p.usuario_id)
   )
   totalUsuariosRegistrados.value = Number(resumenUsuarios.porTerritorio[territorio] || 0).toLocaleString('es')
   // Aplicar filtros (esto también aplicará el filtro de tipo si hay uno seleccionado)
-  aplicarFiltrosConTerritorio()
+  aplicarFiltrosConTerritorio(opciones)
 }
 
 // Función para cargar contornos de estados por territorio seleccionado
@@ -1001,8 +1038,8 @@ const procesarUbicaciones = (data, tecnicosArr, { desdeCache = false } = {}) => 
 
   // Si el mapa ya está listo se vuelven a aplicar los filtros activos; si no, se aplican al terminar de cargar
   if (mapInitialized.value && puntosSource) {
-    if (territorioSeleccionado.value) filtrarPuntosPorTerritorio(territorioSeleccionado.value)
-    else aplicarFiltrosConTerritorio()
+    if (territorioSeleccionado.value) filtrarPuntosPorTerritorio(territorioSeleccionado.value, { encuadrar: false })
+    else aplicarFiltrosConTerritorio({ encuadrar: false })
   } else {
     calcularConteos(ultimasActividades)
     inicializarMapa(ultimasActividades)
@@ -1591,59 +1628,8 @@ const inicializarMapa = (datos) => {
           await esperarCentrado;
           console.log('✅ Mapa centrado correctamente');
 
-          // PASO 4: Preparar datos del popup
-          // Obtener información del punto
-          const usuario = props.nombre || `Usuario ${props.usuario_id}`;
-          const correoUsuario = props.correo || '';
-          const fechaCompleta = new Date(props.fecha_hora);
-
-          // Formatear fecha y hora por separado
-          const fechaFormateada = fechaCompleta.toLocaleDateString('es-ES', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-          });
-
-          const horaFormateada = fechaCompleta.toLocaleTimeString('es-ES', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-            hour12: true
-          }).toLowerCase(); // Convertir am/pm a minúsculas
-
-          const tipoActividad = props.tipo_actividad_original || props.tipo_actividad || 'registro';
-
-          console.log('🔍 Propiedades del registro completo:', props);
-          console.log('🔍 Tipo de actividad detectado:', tipoActividad);
-          console.log('🎨 Tipo de actividad para mapa:', props.tipo_actividad);
-
-          // Obtener la URL de imagen con logging detallado
-          console.log('📝 props.tipo_actividad original:', props.tipo_actividad);
-          const imagenUrl = obtenerUrlImagen(props);
-          console.log('🖼️ URL de imagen obtenida:', imagenUrl);
-
-          // PASO 5: Actualizar variables globales del popup
-          popupData.value = {
-            coordinates: coordinates,
-            usuario: usuario,
-            correoUsuario: correoUsuario,
-            fecha: fechaCompleta.toLocaleString('es-ES'), // Mantener para compatibilidad
-            fechaFormateada: fechaFormateada,
-            horaFormateada: horaFormateada,
-            hace: tiempoRelativo(fechaCompleta),
-            tipoActividad: tipoActividad,
-            tipoClase: props.tipo_actividad_original || props.tipo_actividad,
-            coordenadasTexto: `${coordinates[1].toFixed(6)}, ${coordinates[0].toFixed(6)}`,
-            expandido: false,
-            // Datos adicionales para la vista expandida
-            registroId: props.id || props.registro_id || 'N/A',
-            usuarioId: props.usuario_id || 'N/A',
-            descripcion: props.descripcion || props.descripcion_entrada || props.descripcion_salida || '',
-            imagenUrl: imagenUrl,
-            precision: props.precision || props.accuracy || null,
-            estadoConexion: props.estado_conexion || (props.offline ? 'Offline' : 'Online'),
-            datosOriginales: props
-          };
+          // PASO 4-5: datos del popup
+          popupData.value = armarPopupData(props, coordinates);
 
           // PASO 6: Posicionar el popup (después del centrado)
           // Convertir coordenadas geográficas a coordenadas de pantalla (actualizado después del flyTo)
@@ -1839,6 +1825,7 @@ const actualizarPuntosMapa = (datos) => {
     });
 
     totalPuntosEnMapa.value = features.length;
+    sincronizarPopup(features);
 
     // Animaciones: fundido en la primera carga y onda en los puntos nuevos de las siguientes
     const uidsAhora = features.map(f => f.properties.uid)
@@ -2226,9 +2213,10 @@ const aplicarFiltros = () => {
 }
 
 // Función para aplicar filtros considerando territorio seleccionado
-const aplicarFiltrosConTerritorio = () => {
+// encuadrar:false = actualización automática de datos: no mueve ni cierra nada de lo que el usuario está viendo
+const aplicarFiltrosConTerritorio = ({ encuadrar = true } = {}) => {
   if (!map || !puntosSource) return
-  ajustarVistaPendiente = true
+  if (encuadrar) ajustarVistaPendiente = true
 
   try {
     console.log('🎛️ Aplicando clasificador:', {
@@ -2381,6 +2369,7 @@ const logout = () => {
 let ultimaHuella = null
 let revisando = false
 const revisarCambios = async () => {
+  if (showCustomPopup.value && popupData.value.datosOriginales?.fecha_hora) popupData.value.hace = tiempoRelativo(new Date(popupData.value.datosOriginales.fecha_hora))
   if (revisando || cargaEnProceso || !mapInitialized.value) return
   if (document.visibilityState !== 'visible' || !navigator.onLine) return
   revisando = true
