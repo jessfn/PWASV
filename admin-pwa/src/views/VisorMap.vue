@@ -83,22 +83,32 @@
               <button type="button" @click="recargarMapa">Reintentar</button>
             </div>
 
-            <section v-if="puedeVerFiltradorTerritorio" class="vp-card">
+            <section class="vp-card">
+              <div class="vp-card-title">
+                <span>Clasificador</span>
+                <button v-if="hayFiltros" type="button" class="vp-link" @click="limpiarFiltros">Limpiar filtros</button>
+              </div>
+
               <label class="vp-label" for="vp-territorio">Territorio</label>
-              <div class="vp-select">
+              <div v-if="puedeVerFiltradorTerritorio" class="vp-select">
                 <select id="vp-territorio" v-model="territorioSeleccionado" @change="onTerritorioChange">
                   <option value="">Todos los territorios</option>
                   <option v-for="territorio in listaTerritorio" :key="territorio" :value="territorio">{{ territorio }}</option>
                 </select>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </div>
-            </section>
-
-            <section class="vp-card">
-              <div class="vp-card-title">
-                <span>Capas</span>
-                <button v-if="filtroTipo" type="button" class="vp-link" @click="elegirCapa('')">Mostrar todas</button>
+              <div v-else class="vp-fijo" :title="'Tu acceso está limitado a este alcance'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <span>{{ textoAlcance }}</span>
               </div>
+
+              <label class="vp-label" for="vp-buscar">Usuario</label>
+              <div class="vp-buscar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="vp-buscar" v-model="busqueda" type="search" placeholder="Nombre o correo" autocomplete="off" @input="alEscribirBusqueda" />
+              </div>
+
+              <div class="vp-card-title vp-sub"><span>Actividad</span></div>
               <div class="vp-capas">
                 <button
                   v-for="c in capas"
@@ -108,14 +118,19 @@
                   :class="{ activa: filtroTipo === c.clave }"
                   :style="{ '--c': c.color }"
                   :aria-pressed="filtroTipo === c.clave"
-                  @click="c.clave === '' ? elegirCapa('') : elegirCapa(c.clave)"
+                  @click="c.clave === '' ? (filtroTipo = '', aplicarFiltros()) : elegirCapa(c.clave)"
                 >
                   <i class="vp-dot"></i>
                   <span class="vp-capa-nombre">{{ c.nombre }}</span>
-                  <em :key="c.cuenta" class="vp-num">{{ estadisticasCargando && c.clave ? '…' : c.cuenta }}</em>
+                  <em :key="c.cuenta" class="vp-num">{{ c.cuenta }}</em>
                 </button>
               </div>
             </section>
+
+            <p v-if="avisoAlcance" class="vp-aviso">{{ avisoAlcance }}</p>
+            <p v-if="puntosDescartados > 0" class="vp-aviso vp-aviso--suave" :title="'Registros de hoy cuya latitud/longitud no es válida o falta'">
+              {{ puntosDescartados }} persona{{ puntosDescartados === 1 ? '' : 's' }} con registros de hoy sin ubicación válida (no se muestran en el mapa)
+            </p>
 
             <p class="vp-tip">Toca un punto para ver su detalle · Rueda del ratón para acercar</p>
           </div>
@@ -445,6 +460,7 @@ import { usuariosService } from '../services/usuariosService.js'
 import asistenciasService from '../services/asistenciasService.js'
 import { estadisticasService } from '../services/estadisticasService.js'
 import authService from '../services/authService.js'
+import facilitadoresService from '../services/facilitadoresService.js'
 
 // Mapa base: OpenStreetMap (vista estándar, plana y rápida). El relieve es opcional (botón en el mapa).
 const ESTILO_OSM = {
@@ -519,6 +535,7 @@ const alternarPanel = () => {
   try { localStorage.setItem('visor_panel', panelVisible.value ? '1' : '0') } catch (e) { /* sin almacenamiento */ }
 }
 let observadorTamano = null
+let temporizadorActualizacion = null
 
 // --- Animaciones y encuadre de los puntos ---
 let uidsVistos = new Set()          // puntos que ya estaban en el mapa
@@ -640,6 +657,20 @@ let estadosGeoJsonData = null
 
 // Variables de filtrado como en VisorView.vue
 const filtroTipo = ref('')
+const busqueda = ref('')           // texto: nombre o correo del usuario
+const conteos = reactive({ entrada: 0, salida: 0, campo: 0, gabinete: 0, general: 0 })
+const calcularConteos = (lista) => {
+  const cuentas = { entrada: 0, salida: 0, campo: 0, gabinete: 0, general: 0 }
+  lista.forEach(p => {
+    const t = determinarTipoActividad(p)
+    if (!t) return
+    if (t.tipo === 'entrada') cuentas.entrada++
+    else if (t.tipo === 'salida') cuentas.salida++
+    else if (t.tipo === 'campo-hoy') { cuentas.campo++; cuentas.general++ }
+    else if (t.tipo === 'gabinete-hoy') { cuentas.gabinete++; cuentas.general++ }
+  })
+  Object.assign(conteos, cuentas)
+}
 const filtroPeriodo = ref('all')
 
 // Estado de mostrar/ocultar filtros
@@ -683,8 +714,25 @@ const esAdminGeneral = ref(false)
 const territorioSeleccionado = ref('')
 const listaTerritorio = Object.keys(TERRITORIOS_ESTADOS).sort()
 
-// Computed para verificar si el usuario puede ver el filtrador de territorio
+// ---------------------------------------------------------------------------
+// ALCANCE de la persona en el visor (qué puede ver), según su rol y permisos:
+//  - Admin territorial (es_territorial + territorio): solo su territorio, fijo.
+//  - Facilitador: solo los técnicos que tiene asignados.
+//  - Admin general o permiso "visor_filtrador_territorio": todos, y puede elegir un territorio.
+//  - Resto con permiso "visor": ve el conjunto que el servidor le entregue, sin selector.
+// Además de pedir los datos ya filtrados al servidor, aquí se vuelve a aplicar el alcance
+// sobre lo recibido (nunca se muestra un punto fuera del alcance).
+// ---------------------------------------------------------------------------
+const esFacilitadorVisor = authService.isFacilitador() && !!authService.getFacilitadorAdminId()
+const territorioFijo = computed(() => (authService.isTerritorial() ? authService.getTerritorio() : null))
+let idsPermitidos = null          // Set de usuarios visibles; null = sin restricción
+let tecnicosIds = null            // Set de técnicos del facilitador (se carga una vez)
+const avisoAlcance = ref('')
+const textoAlcance = ref('Todos los territorios')
+
+// Computed para verificar si el usuario puede elegir territorio
 const puedeVerFiltradorTerritorio = computed(() => {
+  if (territorioFijo.value || esFacilitadorVisor) return false
   const user = authService.getCurrentUser()
   // Admin general siempre puede ver el filtrador
   if (user?.rol === 'admin' && !user?.es_territorial) return true
@@ -976,7 +1024,9 @@ const obtenerFechaCDMX = () => {
 }
 
 // Función para cargar datos con manejo robusto de errores
-const cargarDatos = async () => {
+const cargarDatos = async (opciones = {}) => {
+  // soloActividad: actualización periódica (reutiliza la lista de usuarios ya cargada)
+  const soloActividad = !!(opciones && opciones.soloActividad === true && usuarios.value.length > 0)
   // Evitar múltiples cargas simultáneas
   const ahora = Date.now()
   if (cargaEnProceso) {
@@ -1003,18 +1053,20 @@ const cargarDatos = async () => {
     // registros/asistencias/usuarios — antes esperaban a que esos tres
     // terminaran primero, retrasando innecesariamente el panel de contadores
     // (por eso se veían en 0 varios segundos tras la primera carga).
-    cargarEstadisticasDiaActual().catch(err => {
-      console.error('⚠️ Error al cargar estadísticas (no crítico):', err)
-    })
-    cargarTotalUsuarios().catch(err => {
-      console.error('⚠️ Error al cargar total de usuarios (no crítico):', err)
-    })
+    if (!soloActividad) {
+      cargarEstadisticasDiaActual().catch(err => {
+        console.error('⚠️ Error al cargar estadísticas (no crítico):', err)
+      })
+    }
 
     // Cargar datos con manejo individual de errores y reintentos
-    const [registrosData, asistenciasData, usuariosData] = await Promise.allSettled([
+    const [registrosData, asistenciasData, usuariosData, tecnicosData] = await Promise.allSettled([
       cargarRegistrosConReintentos(token),
       cargarAsistenciasConReintentos(),
-      cargarUsuariosConReintentos()
+      soloActividad ? Promise.resolve(usuarios.value) : cargarUsuariosConReintentos(),
+      (esFacilitadorVisor && (!soloActividad || !tecnicosIds))
+        ? facilitadoresService.misTecnicos(authService.getFacilitadorAdminId())
+        : Promise.resolve(null)
     ])
 
     // Procesar resultados de registros
@@ -1049,20 +1101,54 @@ const cargarDatos = async () => {
       usuarios.value = []
     }
 
-    // Calcular las últimas actividades por usuario
-    const ultimasActividades = obtenerUltimasActividadesPorUsuario(registrosEnriquecidos, asistenciasResult)
-    console.log(`📊 Últimas actividades calculadas: ${ultimasActividades.length}`)
+    // ---- Alcance: quién puede ver qué ----
+    avisoAlcance.value = ''
+    idsPermitidos = null
+    if (esFacilitadorVisor) {
+      if (tecnicosData.status === 'fulfilled' && tecnicosData.value) {
+        tecnicosIds = new Set((tecnicosData.value.tecnicos || []).map(t => Number(t.id)))
+      } else if (!tecnicosIds) {
+        tecnicosIds = new Set()
+        avisoAlcance.value = 'No se pudieron verificar tus técnicos asignados. Intenta actualizar.'
+      }
+      idsPermitidos = tecnicosIds
+      textoAlcance.value = `Tus técnicos asignados (${tecnicosIds.size})`
+      if (tecnicosIds.size === 0 && !avisoAlcance.value) avisoAlcance.value = 'Aún no tienes técnicos asignados.'
+    } else if (territorioFijo.value) {
+      idsPermitidos = new Set(usuarios.value.filter(u => u.territorio === territorioFijo.value).map(u => Number(u.id)))
+      textoAlcance.value = territorioFijo.value
+      if (usuarios.value.length === 0) avisoAlcance.value = 'No se pudo verificar tu territorio. Intenta actualizar.'
+    } else {
+      textoAlcance.value = 'Todos los territorios'
+    }
 
-    // Guardar datos originales para filtrado posterior por territorio
+    // Calcular las últimas actividades por usuario (con coordenadas verificadas) y aplicar el alcance
+    let ultimasActividades = obtenerUltimasActividadesPorUsuario(registrosEnriquecidos, asistenciasResult)
+    if (idsPermitidos) ultimasActividades = ultimasActividades.filter(a => idsPermitidos.has(Number(a.usuario_id)))
+    console.log(`📊 Últimas actividades calculadas: ${ultimasActividades.length}`)
+    {
+      const conPunto = new Set(ultimasActividades.map(a => Number(a.usuario_id)))
+      puntosDescartados.value = [...usuariosSinCoordenadas].filter(id => !conPunto.has(Number(id)) && (!idsPermitidos || idsPermitidos.has(Number(id)))).length
+    }
+
+    // Usuarios dentro del alcance (para el contador del panel)
+    const usuariosEnAlcance = idsPermitidos ? usuarios.value.filter(u => idsPermitidos.has(Number(u.id))) : usuarios.value
+    if (!territorioSeleccionado.value) totalUsuariosRegistrados.value = (esFacilitadorVisor ? idsPermitidos.size : usuariosEnAlcance.length).toLocaleString('es')
+
+    // Guardar datos originales para filtrado posterior (territorio, actividad y búsqueda)
     datosMapaOriginales = [...ultimasActividades]
 
-    // inicializarMapa decide internamente si debe crear el mapa, aplicar los
-    // datos cuando termine de cargar, o actualizar los puntos si ya está listo
-    inicializarMapa(ultimasActividades)
+    // Si el mapa ya está listo se vuelven a aplicar los filtros activos; si no, se aplican al terminar de cargar
+    if (mapInitialized.value && puntosSource) {
+      if (territorioSeleccionado.value) filtrarPuntosPorTerritorio(territorioSeleccionado.value)
+      else aplicarFiltrosConTerritorio()
+    } else {
+      calcularConteos(ultimasActividades)
+      inicializarMapa(ultimasActividades)
+    }
 
     hasDatosUsuario.value = true
     loading.value = false
-    totalPuntosEnMapa.value = ultimasActividades.length
 
     console.log('✅ Carga de datos completada exitosamente')
 
@@ -1251,106 +1337,107 @@ const cargarTotalUsuarios = async () => {
   }
 }
 
+// ---------------------------------------------------------------------------
+// COORDENADAS: cada punto debe quedar exactamente en su ubicación real
+// ---------------------------------------------------------------------------
+const aNumeroCoord = (v) => {
+  if (v === null || v === undefined || v === '') return NaN
+  if (typeof v === 'number') return v
+  return parseFloat(String(v).trim().replace(',', '.'))
+}
+const enMexico = (c) => c.lat >= 12 && c.lat <= 34 && c.lng >= -119 && c.lng <= -84
+// Devuelve { lat, lng } válidos o null. Corrige solo errores inequívocos (latitud y longitud
+// intercambiadas, o longitud sin signo) dentro del contexto de México; no altera coordenadas válidas.
+const normalizarCoordenadas = (latRaw, lngRaw) => {
+  let lat = aNumeroCoord(latRaw)
+  let lng = aNumeroCoord(lngRaw)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  if (lat === 0 && lng === 0) return null
+  // intercambiadas: la "latitud" parece longitud de México y la "longitud" parece latitud
+  if (lat <= -84 && lat >= -119 && lng >= 12 && lng <= 34) { const t = lat; lat = lng; lng = t }
+  // longitud positiva con valor de México (falta el signo)
+  if (lng >= 84 && lng <= 119 && lat >= 12 && lat <= 34) lng = -lng
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
+  return { lat, lng }
+}
+const puntosDescartados = ref(0)   // personas con registros de hoy sin ubicación válida y sin otro registro válido
+let usuariosSinCoordenadas = new Set()
+
 // Obtener las últimas actividades por usuario (combinando registros y asistencias)
 const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
   const mapaUsuarios = new Map()
+  const sinCoordenadas = new Set()
 
-  // Procesar registros normales - SOLO DEL DÍA ACTUAL
+  const considerar = (usuarioId, actividad) => {
+    const previa = mapaUsuarios.get(usuarioId)
+    if (!previa || actividad.fecha_actividad > previa.fecha_actividad) mapaUsuarios.set(usuarioId, actividad)
+  }
+
+  // Registros normales - SOLO DEL DÍA ACTUAL
   registros.forEach(registro => {
-    if (!registro.latitud || !registro.longitud) return
-
     // Verificar que sea del día actual
     if (!esUbicacionReciente(registro.fecha_hora)) return
+    const c = normalizarCoordenadas(registro.latitud, registro.longitud)
+    if (!c) { sinCoordenadas.add(registro.usuario_id); return }
 
-    const usuarioId = registro.usuario_id
-    const fechaHora = new Date(registro.fecha_hora)
-
-    const actividad = {
+    considerar(registro.usuario_id, {
       ...registro,
       // Conservar el tipo_actividad original (campo, gabinete, etc.)
       tipo_actividad: registro.tipo_actividad || 'registro',
-      fecha_actividad: fechaHora,
-      latitud: parseFloat(registro.latitud),
-      longitud: parseFloat(registro.longitud)
-    }
-
-    if (!mapaUsuarios.has(usuarioId) ||
-        fechaHora > mapaUsuarios.get(usuarioId).fecha_actividad) {
-      mapaUsuarios.set(usuarioId, actividad)
-    }
+      fecha_actividad: new Date(registro.fecha_hora),
+      latitud: c.lat,
+      longitud: c.lng
+    })
   })
 
-  // Procesar asistencias (entrada y salida) - SOLO DEL DÍA ACTUAL
+  // Asistencias (entrada y salida) - SOLO DEL DÍA ACTUAL
   asistencias.forEach(asistencia => {
     const usuarioId = asistencia.usuario_id
+    const datosUsuario = {
+      nombre_completo: asistencia.nombre_usuario,
+      correo: asistencia.correo_usuario,
+      cargo: asistencia.cargo_usuario
+    }
 
-    // Procesar entrada si existe
-    if (asistencia.hora_entrada && asistencia.latitud_entrada && asistencia.longitud_entrada) {
-      // Solo si es del día actual
-      if (esUbicacionReciente(asistencia.hora_entrada)) {
-        const fechaEntrada = new Date(asistencia.hora_entrada)
-
-        const actividadEntrada = {
+    if (asistencia.hora_entrada && esUbicacionReciente(asistencia.hora_entrada)) {
+      const c = normalizarCoordenadas(asistencia.latitud_entrada, asistencia.longitud_entrada)
+      if (!c) { sinCoordenadas.add(usuarioId) } else {
+        considerar(usuarioId, {
           id: `entrada_${asistencia.id}`,
           usuario_id: usuarioId,
-          usuario: {
-            nombre_completo: asistencia.nombre_usuario,
-            correo: asistencia.correo_usuario,
-            cargo: asistencia.cargo_usuario
-          },
+          usuario: datosUsuario,
           tipo_actividad: 'entrada',
-          fecha_actividad: fechaEntrada,
+          fecha_actividad: new Date(asistencia.hora_entrada),
           fecha_hora: asistencia.hora_entrada,
-          latitud: parseFloat(asistencia.latitud_entrada),
-          longitud: parseFloat(asistencia.longitud_entrada),
+          latitud: c.lat,
+          longitud: c.lng,
           foto_url: asistencia.foto_entrada_url,
           descripcion: asistencia.descripcion_entrada || 'Entrada registrada'
-        }
-
-        if (!mapaUsuarios.has(usuarioId) ||
-            fechaEntrada > mapaUsuarios.get(usuarioId).fecha_actividad) {
-          mapaUsuarios.set(usuarioId, actividadEntrada)
-        }
+        })
       }
     }
 
-    // Procesar salida si existe
-    if (asistencia.hora_salida && asistencia.latitud_salida && asistencia.longitud_salida) {
-      // Solo si es del día actual
-      if (esUbicacionReciente(asistencia.hora_salida)) {
-        const fechaSalida = new Date(asistencia.hora_salida)
-
-        const actividadSalida = {
+    if (asistencia.hora_salida && esUbicacionReciente(asistencia.hora_salida)) {
+      const c = normalizarCoordenadas(asistencia.latitud_salida, asistencia.longitud_salida)
+      if (!c) { sinCoordenadas.add(usuarioId) } else {
+        considerar(usuarioId, {
           id: `salida_${asistencia.id}`,
           usuario_id: usuarioId,
-          usuario: {
-            nombre_completo: asistencia.nombre_usuario,
-            correo: asistencia.correo_usuario,
-            cargo: asistencia.cargo_usuario
-          },
+          usuario: datosUsuario,
           tipo_actividad: 'salida',
-          fecha_actividad: fechaSalida,
+          fecha_actividad: new Date(asistencia.hora_salida),
           fecha_hora: asistencia.hora_salida,
-          latitud: parseFloat(asistencia.latitud_salida),
-          longitud: parseFloat(asistencia.longitud_salida),
+          latitud: c.lat,
+          longitud: c.lng,
           foto_url: asistencia.foto_salida_url,
           descripcion: asistencia.descripcion_salida || 'Salida registrada'
-        }
-
-        if (!mapaUsuarios.has(usuarioId) ||
-            fechaSalida > mapaUsuarios.get(usuarioId).fecha_actividad) {
-          mapaUsuarios.set(usuarioId, actividadSalida)
-        }
+        })
       }
     }
   })
 
-  // Convertir el mapa de vuelta a un array
-  return Array.from(mapaUsuarios.values()).filter(a => {
-    // Verificar que las coordenadas sean válidas
-    return !isNaN(a.latitud) && !isNaN(a.longitud) &&
-           Math.abs(a.latitud) <= 90 && Math.abs(a.longitud) <= 180
-  })
+  usuariosSinCoordenadas = sinCoordenadas
+  return Array.from(mapaUsuarios.values())
 }
 
 // Determinar el tipo de actividad para colores en el mapa usando horario CDMX
@@ -1968,7 +2055,7 @@ const inicializarMapa = (datos) => {
           map.setFilter('puntos-hover', ['==', ['get', 'uid'], uid || ''])
         }
       });
-      
+
       map.on('mouseleave', 'unclustered-point', () => {
         map.getCanvas().style.cursor = '';
         uidHover = ''
@@ -2108,7 +2195,7 @@ const actualizarPuntosMapa = (datos) => {
         },
         geometry: {
           type: 'Point',
-          coordinates: [punto.longitud, punto.latitud]
+          coordinates: [Number(punto.longitud), Number(punto.latitud)]
         }
       };
     }).filter(feature => feature !== null); // Filtrar registros antiguos (null)
@@ -2139,8 +2226,11 @@ const actualizarPuntosMapa = (datos) => {
     if (features.length > 0 && ajustarVistaPendiente) {
       ajustarVistaPendiente = false
       // Crear límites para contener todos los puntos
+      // Se encuadra sobre los puntos dentro de México; si ninguno lo está, sobre todos
+      const enZona = features.filter(f => enMexico({ lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }))
+      const paraEncuadrar = enZona.length > 0 ? enZona : features
       const bounds = new maplibregl.LngLatBounds();
-      features.forEach(feature => {
+      paraEncuadrar.forEach(feature => {
         if (feature && feature.geometry) {
           bounds.extend(feature.geometry.coordinates);
         }
@@ -2526,6 +2616,18 @@ const aplicarFiltrosConTerritorio = () => {
       console.log(`📍 Datos filtrados por territorio: ${actividadesFiltradas.length}`)
     }
 
+    // Filtrar por texto (nombre o correo del usuario)
+    const texto = (busqueda.value || '').trim().toLowerCase()
+    if (texto) {
+      actividadesFiltradas = actividadesFiltradas.filter(punto => {
+        const u = punto.usuario || {}
+        return `${u.nombre_completo || ''} ${u.correo || ''}`.toLowerCase().includes(texto)
+      })
+    }
+
+    // Conteos por actividad (sobre lo que queda tras territorio y búsqueda, antes del filtro de actividad)
+    calcularConteos(actividadesFiltradas)
+
     // Filtrar por tipo de actividad si está especificado
     let actividadesFinales = actividadesFiltradas
     if (filtroTipo.value) {
@@ -2576,13 +2678,24 @@ const filtrarRegistros = () => {
 // Función para mostrar/ocultar filtros
 // Capas: la leyenda funciona también como filtro rápido (con el conteo del día)
 const capas = computed(() => [
-  { clave: '', nombre: 'Todas', color: '#64748b', cuenta: totalPuntosEnMapa.value },
-  { clave: 'entrada', nombre: 'Entradas', color: 'rgb(0, 0, 205)', cuenta: estadisticasDiaActual.entradasDia },
-  { clave: 'salida', nombre: 'Salidas', color: 'rgb(220, 20, 60)', cuenta: estadisticasDiaActual.salidasDia },
-  { clave: 'campo-hoy', nombre: 'Campo (hoy)', color: 'rgb(50, 205, 50)', cuenta: estadisticasDiaActual.campoHoy },
-  { clave: 'gabinete-hoy', nombre: 'Gabinete (hoy)', color: 'rgb(255, 140, 0)', cuenta: estadisticasDiaActual.gabineteHoy },
-  { clave: 'actividades-generales', nombre: 'Actividades (hoy)', color: 'rgb(148, 0, 211)', cuenta: (Number(estadisticasDiaActual.campoHoy) || 0) + (Number(estadisticasDiaActual.gabineteHoy) || 0) }
+  { clave: '', nombre: 'Todas', color: '#64748b', cuenta: conteos.entrada + conteos.salida + conteos.campo + conteos.gabinete },
+  { clave: 'entrada', nombre: 'Entradas', color: 'rgb(0, 0, 205)', cuenta: conteos.entrada },
+  { clave: 'salida', nombre: 'Salidas', color: 'rgb(220, 20, 60)', cuenta: conteos.salida },
+  { clave: 'campo-hoy', nombre: 'Campo (hoy)', color: 'rgb(50, 205, 50)', cuenta: conteos.campo },
+  { clave: 'gabinete-hoy', nombre: 'Gabinete (hoy)', color: 'rgb(255, 140, 0)', cuenta: conteos.gabinete },
+  { clave: 'actividades-generales', nombre: 'Actividades (hoy)', color: 'rgb(148, 0, 211)', cuenta: conteos.general }
 ])
+const hayFiltros = computed(() => !!(filtroTipo.value || busqueda.value || territorioSeleccionado.value))
+const limpiarFiltros = () => {
+  filtroTipo.value = ''
+  busqueda.value = ''
+  if (territorioSeleccionado.value) { territorioSeleccionado.value = ''; onTerritorioChange() } else aplicarFiltros()
+}
+let temporizadorBusqueda = 0
+const alEscribirBusqueda = () => {
+  clearTimeout(temporizadorBusqueda)
+  temporizadorBusqueda = setTimeout(() => { ajustarVistaPendiente = busqueda.value.trim().length > 0; aplicarFiltros() }, 220)
+}
 const elegirCapa = (clave) => {
   filtroTipo.value = filtroTipo.value === clave ? '' : clave
   aplicarFiltros()
@@ -2623,10 +2736,6 @@ const recargarMapa = async () => {
   // Cargar los datos nuevamente
   await cargarDatos();
 
-  // También recargar el total de usuarios
-  await cargarTotalUsuarios().catch(err => {
-    console.error('⚠️ Error al recargar total de usuarios (no crítico):', err)
-  });
 
   console.log('✅ Recarga del mapa completada')
 }
@@ -2681,10 +2790,21 @@ onMounted(async () => {
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
 
+  // Actualización automática cada minuto mientras la pestaña está visible y hay conexión:
+  // los puntos nuevos entran con su onda, sin mover la vista del mapa
+  temporizadorActualizacion = setInterval(() => {
+    if (document.visibilityState === 'visible' && navigator.onLine && !cargaEnProceso && mapInitialized.value) {
+      cargarDatos({ soloActividad: true })
+    }
+  }, 60000)
+
   console.log('✅ VisorMap inicializado completamente')
 });
 
 onUnmounted(() => {
+  if (temporizadorActualizacion) { clearInterval(temporizadorActualizacion); temporizadorActualizacion = null }
+  clearTimeout(temporizadorBusqueda)
+  cancelAnimationFrame(animPulso)
   if (observadorTamano) { observadorTamano.disconnect(); observadorTamano = null; }
   // Destruir el mapa para liberar recursos
   if (map) {
@@ -6325,6 +6445,19 @@ watch(filtroTipo, () => {
 /* Ventana de detalle del punto: aparece con una animación corta */
 .custom-popup { animation: vpPopup 0.22s cubic-bezier(0.34, 1.4, 0.64, 1); transform-origin: 50% 100%; }
 @keyframes vpPopup { from { opacity: 0; transform: translateY(8px) scale(0.94); } to { opacity: 1; transform: none; } }
+
+.vp-fijo { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #eef3ee; color: #2f4a35; font-size: 13.5px; font-weight: 700; }
+.vp-fijo svg { width: 15px; height: 15px; flex: none; color: #6b7a6f; }
+.vp-fijo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-card .vp-label:not(:first-child) { margin-top: 12px; }
+.vp-buscar { position: relative; }
+.vp-buscar svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; color: #6b7a6f; pointer-events: none; }
+.vp-buscar input { width: 100%; box-sizing: border-box; border: 1px solid rgba(0, 0, 0, 0.08); background: #f3f6f3; border-radius: 12px; padding: 10px 12px 10px 33px; font: inherit; font-size: 13.5px; font-weight: 600; color: #1c2a1f; transition: box-shadow 0.2s, border-color 0.2s; }
+.vp-buscar input::placeholder { color: #91a095; font-weight: 500; }
+.vp-buscar input:focus { outline: none; border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); }
+.vp-sub { margin-top: 14px; }
+.vp-aviso { margin: 0; padding: 9px 12px; border-radius: 14px; background: rgba(245, 158, 11, 0.16); color: #8a5a06; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.vp-aviso--suave { background: rgba(100, 116, 139, 0.14); color: #475569; font-weight: 500; }
 </style>
 
 <style>
