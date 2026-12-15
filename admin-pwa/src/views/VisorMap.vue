@@ -454,6 +454,40 @@ let primeraCarga = true             // la primera vez entran con fundido; despu�
 let ajustarVistaPendiente = true    // encuadrar solo al cargar o al cambiar el filtro (no en cada actualización)
 let animPulso = 0
 
+// Pulsación suave y continua solo sobre el punto seleccionado (el del popup abierto)
+let animSeleccion = 0
+let uidSeleccionado = ''
+const detenerSeleccion = () => {
+  cancelAnimationFrame(animSeleccion)
+  uidSeleccionado = ''
+  if (map && map.getLayer('puntos-seleccion')) map.setFilter('puntos-seleccion', ['==', ['get', 'uid'], ''])
+}
+const iniciarSeleccion = (uid) => {
+  if (!map || !map.getLayer('puntos-seleccion') || !uid) return
+  if (uid === uidSeleccionado) return
+  cancelAnimationFrame(animSeleccion)
+  uidSeleccionado = uid
+  map.setFilter('puntos-seleccion', ['==', ['get', 'uid'], uid])
+  const reducido = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reducido) {
+    map.setPaintProperty('puntos-seleccion', 'circle-radius', 16)
+    map.setPaintProperty('puntos-seleccion', 'circle-stroke-opacity', 0.6)
+    map.setPaintProperty('puntos-seleccion', 'circle-opacity', 0.16)
+    return
+  }
+  const t0 = performance.now()
+  const paso = (ahora) => {
+    if (!map || uidSeleccionado !== uid || !map.getLayer('puntos-seleccion')) return
+    const t = ((ahora - t0) % 1800) / 1800            // ciclo de 1,8 s
+    const suave = 1 - Math.pow(1 - t, 2.2)            // se abre rápido y se desvanece despacio
+    map.setPaintProperty('puntos-seleccion', 'circle-radius', 9 + 17 * suave)
+    map.setPaintProperty('puntos-seleccion', 'circle-stroke-opacity', 0.9 * (1 - t))
+    map.setPaintProperty('puntos-seleccion', 'circle-opacity', 0.07 + 0.2 * (1 - t))
+    animSeleccion = requestAnimationFrame(paso)
+  }
+  animSeleccion = requestAnimationFrame(paso)
+}
+
 const lanzarOnda = (m, uids) => {
   if (!uids.length || !m.getLayer('puntos-pulso')) return
   cancelAnimationFrame(animPulso)
@@ -1565,6 +1599,26 @@ const inicializarMapa = (datos) => {
         }
       }, 'unclustered-point');
 
+      // Pulsación del punto seleccionado (se anima por código)
+      map.addLayer({
+        id: 'puntos-seleccion',
+        type: 'circle',
+        source: 'puntos',
+        filter: ['==', ['get', 'uid'], ''],
+        paint: {
+          'circle-radius': 9,
+          'circle-color': ['match', ['get', 'tipo_actividad'],
+            'entrada', 'rgb(0, 0, 205)', 'salida', 'rgb(220, 20, 60)', 'campo-hoy', 'rgb(50, 205, 50)',
+            'gabinete-hoy', 'rgb(255, 140, 0)', 'actividades-generales', 'rgb(148, 0, 211)', 'rgb(34, 139, 34)'],
+          'circle-opacity': 0.2,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': ['match', ['get', 'tipo_actividad'],
+            'entrada', 'rgb(0, 0, 205)', 'salida', 'rgb(220, 20, 60)', 'campo-hoy', 'rgb(50, 205, 50)',
+            'gabinete-hoy', 'rgb(255, 140, 0)', 'actividades-generales', 'rgb(148, 0, 211)', 'rgb(34, 139, 34)'],
+          'circle-stroke-opacity': 0.8
+        }
+      }, 'unclustered-point');
+
       // Onda para los puntos nuevos (se anima por código)
       map.addLayer({
         id: 'puntos-pulso',
@@ -2449,6 +2503,7 @@ onUnmounted(() => {
   window.removeEventListener('online', revisarCambios)
   clearTimeout(temporizadorBusqueda)
   cancelAnimationFrame(animPulso)
+  cancelAnimationFrame(animSeleccion)
   if (observadorTamano) { observadorTamano.disconnect(); observadorTamano = null; }
   // Destruir el mapa para liberar recursos
   if (map) {
@@ -2462,6 +2517,12 @@ onUnmounted(() => {
 });
 
 // Watcher para aplicar clasificador automáticamente cuando cambie
+// La pulsación sigue al popup: aparece al abrirlo, cambia de punto con él y se detiene al cerrarlo
+watch(() => [showCustomPopup.value, popupData.value.datosOriginales?.uid], ([abierto, uid]) => {
+  if (abierto && uid) iniciarSeleccion(uid)
+  else detenerSeleccion()
+})
+
 watch(filtroTipo, () => {
   if (map && mapInitialized.value) {
     aplicarFiltros()
