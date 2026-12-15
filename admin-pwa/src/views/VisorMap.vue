@@ -649,7 +649,7 @@ const TERRITORIOS_ESTADOS = {
 
 // Límites de los estados: INEGI, Marco Geoestadístico (dic. 2025), simplificados a ~35 m de precisión.
 // Se sirven desde la propia aplicación (rápido y sin depender de servicios externos).
-const MEXICO_STATES_GEOJSON_URL = '/geo/estados-mx.json'
+const MEXICO_STATES_GEOJSON_URL = '/assets/geo/estados-mx.json'
 
 // Variable para controlar si la capa de estados ya fue agregada
 let estadosLayerAdded = false
