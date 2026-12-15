@@ -1,5 +1,5 @@
 <template>
-  <div class="visor-map-container">
+  <div class="visor-map-container" :class="{ 'panel-oculto': !panelVisible }">
     <!-- Apple Dynamic Background -->
     <div class="apple-dynamic-bg">
       <div class="apple-orb apple-orb-1"></div>
@@ -39,6 +39,13 @@
               <p class="apple-page-subtitle">Seguimiento diario de registros en tiempo real</p>
             </div>
             
+            <button type="button" @click="alternarPanel" class="apple-panel-toggle" :title="panelVisible ? 'Ocultar controles' : 'Mostrar controles'" :aria-label="panelVisible ? 'Ocultar controles' : 'Mostrar controles'">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M9 4v16"/>
+              </svg>
+            </button>
+
             <button @click="recargarMapa" class="apple-refresh-button" :disabled="loading" title="Actualizar datos">
               <svg :class="{ 'apple-spin': loading }" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -629,14 +636,27 @@ import { ref, reactive, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import Sidebar from '../components/Sidebar.vue'
 import axios from 'axios'
-import mapboxgl from 'mapbox-gl'
+import maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { usuariosService } from '../services/usuariosService.js'
 import asistenciasService from '../services/asistenciasService.js'
 import { estadisticasService } from '../services/estadisticasService.js'
 import authService from '../services/authService.js'
 
-// Token de acceso de Mapbox - En producción debe estar en variables de entorno
-mapboxgl.accessToken = 'pk.eyJ1IjoibWFyaWVsMDgiLCJhIjoiY202emV3MDhhMDN6YjJscHVqaXExdGpjMyJ9.F_ACoKzS_4e280lD0XndEw';
+// Mapa base: OpenStreetMap (teselas raster, sin clave de acceso)
+const ESTILO_OSM = {
+  version: 8,
+  sources: {
+    osm: {
+      type: 'raster',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }
+  },
+  layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
+}
 
 const router = useRouter()
 const API_URL = 'https://apipwa.sembrandodatos.com'
@@ -653,6 +673,22 @@ const totalPuntosEnMapa = ref(0)
 let cargaEnProceso = false
 let ultimaCarga = 0
 const INTERVALO_MINIMO_CARGA = 5000 // 5 segundos entre cargas
+
+// Panel de controles: se puede ocultar para ver todo el mapa (se recuerda la elección)
+const leerPanelVisible = () => {
+  try {
+    const g = localStorage.getItem('visor_panel')
+    if (g === '1') return true
+    if (g === '0') return false
+  } catch (e) { /* sin almacenamiento */ }
+  return window.innerWidth >= 1000
+}
+const panelVisible = ref(leerPanelVisible())
+const alternarPanel = () => {
+  panelVisible.value = !panelVisible.value
+  try { localStorage.setItem('visor_panel', panelVisible.value ? '1' : '0') } catch (e) { /* sin almacenamiento */ }
+}
+let observadorTamano = null
 
 // Referencias al mapa y capas
 let map = null
@@ -1719,10 +1755,10 @@ const ajustarVistaAEstados = (mapInstance, geojsonData, estadosDelTerritorio) =>
   }
 }
 
-// Función para inicializar el mapa con Mapbox
+// Función para inicializar el mapa (OpenStreetMap)
 const inicializarMapa = (datos) => {
   // El mapa ya se creó (o está en proceso de cargar su estilo/tiles):
-  // no crear una segunda instancia de Mapbox sobre el mismo contenedor.
+  // no crear una segunda instancia del mapa sobre el mismo contenedor.
   // Esto ocurre cuando el mapa se inicia en paralelo con la carga de datos
   // y los datos llegan antes de que termine el evento 'load' del mapa.
   if (map) {
@@ -1739,24 +1775,6 @@ const inicializarMapa = (datos) => {
   error.value = ''
 
   try {
-    // Verificar que el token esté disponible
-    if (!mapboxgl.accessToken) {
-      console.error('No se ha proporcionado un token de Mapbox');
-      error.value = 'Error: No se ha proporcionado un token de Mapbox';
-      loading.value = false;
-      return;
-    }
-    
-    console.log('Inicializando mapa con token:', mapboxgl.accessToken.substring(0, 10) + '...');
-    
-    // Verificar validez del token (formato básico)
-    if (!mapboxgl.accessToken.startsWith('pk.')) {
-      console.error('El token de Mapbox no parece tener el formato correcto');
-      error.value = 'Error: El token de Mapbox no tiene el formato correcto';
-      loading.value = false;
-      return;
-    }
-    
     // Verificar que el elemento del mapa exista
     const mapElement = document.getElementById('mapa-principal');
     if (!mapElement) {
@@ -1766,15 +1784,13 @@ const inicializarMapa = (datos) => {
       return;
     }
     
-    console.log('Iniciando creación del mapa con token:', mapboxgl.accessToken);
-    
-    // Crear nuevo mapa de Mapbox con el estilo original
-    map = new mapboxgl.Map({
+    // Crear el mapa con OpenStreetMap como base
+    map = new maplibregl.Map({
       container: 'mapa-principal',
-      style: 'mapbox://styles/mapbox/streets-v11', // Volvemos al estilo original con más detalle
+      style: ESTILO_OSM,
       center: [-99.1332, 19.4326], // Centro inicial en Ciudad de México
       zoom: 5, // Zoom inicial más cercano
-      maxZoom: 18,
+      maxZoom: 19,
       pitchWithRotate: false, // Limitar inclinación para mejor rendimiento
       attributionControl: false,
       cooperativeGestures: false, // Desactivamos para permitir scroll normal con el mouse
@@ -1784,7 +1800,7 @@ const inicializarMapa = (datos) => {
     });
     
     // Añadir controles de navegación mejorados con zoom visible
-    map.addControl(new mapboxgl.NavigationControl({
+    map.addControl(new maplibregl.NavigationControl({
       showCompass: true, // Mostramos la brújula para orientación
       visualizePitch: false, // No mostrar el control de inclinación para simplificar
       showZoom: true // Asegurarnos que los botones de zoom sean visibles
@@ -1792,7 +1808,7 @@ const inicializarMapa = (datos) => {
     
     // Añadir mensaje sobre el uso de la rueda del mouse
     const zoomHelpElement = document.createElement('div');
-    zoomHelpElement.className = 'mapbox-zoom-help';
+    zoomHelpElement.className = 'map-zoom-help';
     zoomHelpElement.innerHTML = `
       <div class="zoom-help-tooltip">
         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
@@ -1806,15 +1822,15 @@ const inicializarMapa = (datos) => {
     map.getContainer().appendChild(zoomHelpElement);
     
     // Añadir control de atribución en posición menos intrusiva
-    map.addControl(new mapboxgl.AttributionControl({
+    map.addControl(new maplibregl.AttributionControl({
       compact: true
-    }), 'bottom-left');
+    }), 'bottom-right');
     
     // Añadir control de escala
-    map.addControl(new mapboxgl.ScaleControl({
+    map.addControl(new maplibregl.ScaleControl({
       maxWidth: 100,
       unit: 'metric'
-    }), 'bottom-left');
+    }), 'bottom-right');
     
     // Añadir atajos de teclado para zoom
     map.getCanvas().tabIndex = 0; // Hacer que el canvas sea enfocable para eventos de teclado
@@ -2045,7 +2061,7 @@ const inicializarMapa = (datos) => {
       let zoomAutomatico = false;
       
       // Modificar el evento de click para marcar zoom automático
-      const clickOriginal = map.getContainer().querySelector('.mapboxgl-canvas');
+      const clickOriginal = map.getContainer().querySelector('.maplibregl-canvas');
       
       // Cerrar popup solo en zoom manual (no automático)
       map.on('zoomstart', () => {
@@ -2069,44 +2085,10 @@ const inicializarMapa = (datos) => {
       loading.value = false;
     });
     
-    // Manejar errores de carga del mapa
+    // Errores del mapa: un fallo puntual de una tesela no debe tumbar la vista
     map.on('error', (e) => {
-      console.error('Error en el mapa:', e);
-      const errorMsg = e.error ? 
-        (e.error.message || e.error.toString()) : 
-        (e.message || 'Error desconocido en la carga del mapa');
-      
-      console.log('Detalles del error:', errorMsg);
-      error.value = 'Error al cargar el mapa: ' + errorMsg;
-      
-      // Intentar con estilos alternativos si el error es relacionado con el estilo
-      if (errorMsg.includes('style') || errorMsg.includes('token')) {
-        try {
-          console.log('Intentando con estilos alternativos...');
-          
-          // Intentar primero con streets-v11 nuevamente (el estilo preferido)
-          map.setStyle('mapbox://styles/mapbox/streets-v11');
-          
-          // Si aún hay problemas, establecer un temporizador para probar con estilos alternativos
-          setTimeout(() => {
-            if (error.value) {
-              const estilosAlternativos = [
-                'mapbox://styles/mapbox/outdoors-v11', 
-                'mapbox://styles/mapbox/navigation-day-v1',
-                'mapbox://styles/mapbox/light-v10'
-              ];
-              
-              const estiloAleatorio = estilosAlternativos[Math.floor(Math.random() * estilosAlternativos.length)];
-              console.log('Probando con estilo alternativo:', estiloAleatorio);
-              map.setStyle(estiloAleatorio);
-            }
-          }, 2000);
-          
-        } catch (styleError) {
-          console.error('Error al cambiar el estilo:', styleError);
-        }
-      }
-      
+      const errorMsg = e && e.error ? (e.error.message || String(e.error)) : 'Error desconocido en el mapa';
+      console.warn('Aviso del mapa:', errorMsg);
       loading.value = false;
     });
     
@@ -2212,7 +2194,7 @@ const actualizarPuntosMapa = (datos) => {
     // Ajustar mapa para mostrar todos los puntos
     if (features.length > 0) {
       // Crear límites para contener todos los puntos
-      const bounds = new mapboxgl.LngLatBounds();
+      const bounds = new maplibregl.LngLatBounds();
       features.forEach(feature => {
         if (feature && feature.geometry) {
           bounds.extend(feature.geometry.coordinates);
@@ -2668,10 +2650,8 @@ const recargarMapa = async () => {
     
     // Limpiar el error y reiniciar
     error.value = '';
-    console.log('Reiniciando el mapa con token proporcionado');
+    console.log('Reiniciando el mapa');
     
-    // Asegurar que estamos usando el token proporcionado
-    mapboxgl.accessToken = 'pk.eyJ1IjoibWFyaWVsMDgiLCJhIjoiY202emV3MDhhMDN6YjJscHVqaXExdGpjMyJ9.F_ACoKzS_4e280lD0XndEw';
   }
   
   // Resetear los controles de carga para permitir una recarga inmediata
@@ -2703,27 +2683,24 @@ onMounted(async () => {
   // Obtener información del territorio del admin territorial
   obtenerInfoTerritorio()
   
-  // Asegurar que el CSS de Mapbox esté cargado (por si falla la importación en el estilo)
-  const addMapboxCSS = () => {
-    if (!document.getElementById('mapbox-gl-css')) {
-      const link = document.createElement('link');
-      link.id = 'mapbox-gl-css';
-      link.rel = 'stylesheet';
-      link.href = 'https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css';
-      document.head.appendChild(link);
-      console.log('CSS de Mapbox cargado dinámicamente');
-    }
-  };
-  
-  addMapboxCSS();
-
-  // Iniciar la creación del mapa (tiles/estilo de Mapbox) YA, en paralelo con
+  // Iniciar la creación del mapa (teselas de OpenStreetMap) YA, en paralelo con
   // la carga de datos — antes se esperaba a que registros/asistencias/usuarios
   // llegaran del backend para siquiera empezar a crear el mapa, sumando esa
   // espera de red al tiempo antes de ver algo en pantalla en la carga fría.
   // Con datos vacíos, inicializarMapa solo crea el mapa y sus capas; los
   // puntos reales se aplican en cuanto cargarDatos() resuelve.
   inicializarMapa([]);
+
+  // El mapa ocupa todo el fondo: se reajusta cuando cambia el ancho de la barra lateral o la ventana
+  const areaMapa = document.querySelector('.apple-mapa-wrapper');
+  if (areaMapa && typeof ResizeObserver !== 'undefined') {
+    let pendiente = 0;
+    observadorTamano = new ResizeObserver(() => {
+      cancelAnimationFrame(pendiente);
+      pendiente = requestAnimationFrame(() => { if (map) map.resize(); });
+    });
+    observadorTamano.observe(areaMapa);
+  }
 
   // Cargar datos (arranca en paralelo con la creación del mapa de arriba)
   await cargarDatos();
@@ -2746,6 +2723,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  if (observadorTamano) { observadorTamano.disconnect(); observadorTamano = null; }
   // Destruir el mapa para liberar recursos
   if (map) {
     map.remove();
@@ -4581,8 +4559,6 @@ watch(filtroTipo, () => {
   transform: translateY(-2px);
 }
 
-/* Estilos específicos para Mapbox */
-@import url('https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css');
 
 /* Personalización de popups personalizados */
 .custom-popup {
@@ -5802,7 +5778,7 @@ watch(filtroTipo, () => {
 }
 
 /* Estilos para el tooltip de ayuda de zoom */
-.mapbox-zoom-help {
+.map-zoom-help {
   position: absolute;
   top: 10px;
   left: 50%;
@@ -5903,13 +5879,6 @@ watch(filtroTipo, () => {
   }
 }
 
-.mapboxgl-ctrl-top-right {
-  top: 60px !important;
-}
-
-.mapboxgl-ctrl-logo {
-  opacity: 0.7;
-}
 
 /* Estilos para los controles de filtros compactos y modernos */
 .section-header {
@@ -6196,6 +6165,135 @@ watch(filtroTipo, () => {
   .header-subtitle {
     display: none; /* Ocultar subtitle en pantallas muy pequeñas */
   }
+}
+
+/* ============================================================
+   VISOR A PANTALLA COMPLETA: el mapa es el fondo y lo demás flota encima
+   ============================================================ */
+.visor-map-container { position: relative; background: #dfe7dc; }
+.visor-map-container .apple-dynamic-bg { display: none; }
+.visor-map-container .main-content { padding: 0 !important; overflow: visible !important; display: block; position: static; }
+.visor-map-container .page-content { display: block; overflow: visible; gap: 0; }
+
+/* Mapa: ocupa todo el espacio a la derecha de la barra lateral */
+.visor-map-container .apple-mapa-wrapper {
+  position: fixed !important;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--sb-w, 272px);
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  display: block;
+  overflow: hidden;
+  transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.visor-map-container .mapa-container {
+  position: absolute !important;
+  inset: 0;
+  min-height: 0 !important;
+  height: 100%;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #dfe7dc;
+}
+.visor-map-container .mapa-area { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Encabezado flotante */
+.visor-map-container .apple-sticky-wrapper {
+  position: fixed !important;
+  top: 12px;
+  left: calc(var(--sb-w, 272px) + 16px);
+  right: 16px;
+  z-index: 40;
+  pointer-events: none;
+  margin: 0;
+  transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.visor-map-container .apple-page-header {
+  pointer-events: auto;
+  padding: 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(76, 175, 80, 0.9), rgba(46, 125, 50, 0.92));
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 10px 30px rgba(20, 70, 30, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.apple-panel-toggle {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition: background 0.2s ease;
+}
+.apple-panel-toggle:hover { background: rgba(255, 255, 255, 0.32); }
+.apple-panel-toggle svg { width: 20px; height: 20px; }
+
+/* Panel de controles flotante (cristal) */
+.visor-map-container .apple-control-panel {
+  position: fixed !important;
+  top: 84px;
+  left: calc(var(--sb-w, 272px) + 16px);
+  bottom: 16px;
+  width: 290px;
+  min-width: 0;
+  max-height: none !important;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.74) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.visor-map-container.panel-oculto .apple-control-panel {
+  transform: translateX(calc(-100% - 40px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Etiqueta del territorio sobre el mapa */
+.visor-map-container .apple-territorio-header {
+  position: absolute;
+  top: 84px;
+  right: 70px;
+  z-index: 20;
+  max-width: min(360px, calc(100% - 120px));
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.8) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+}
+
+/* Controles del mapa por debajo del encabezado */
+.visor-map-container :deep(.maplibregl-ctrl-top-right) { top: 84px; right: 6px; }
+.visor-map-container :deep(.maplibregl-ctrl-bottom-right) { bottom: 6px; right: 6px; }
+.visor-map-container :deep(.map-zoom-help) { top: 84px; }
+
+@media (max-width: 760px) {
+  .visor-map-container .apple-control-panel { width: calc(100vw - var(--sb-w, 84px) - 32px); }
+  .visor-map-container .apple-territorio-header { top: auto; bottom: 36px; right: 12px; }
 }
 </style>
 
