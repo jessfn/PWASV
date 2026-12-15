@@ -457,8 +457,6 @@ import ContadorAnimado from '../components/ContadorAnimado.vue'
 import axios from 'axios'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { usuariosService } from '../services/usuariosService.js'
-import asistenciasService from '../services/asistenciasService.js'
 import { estadisticasService } from '../services/estadisticasService.js'
 import authService from '../services/authService.js'
 import facilitadoresService from '../services/facilitadoresService.js'
@@ -608,9 +606,6 @@ const popupData = ref({
 })
 
 // Registros y filtrado
-const registros = ref([])
-const asistencias = ref([])
-const usuarios = ref([])
 
 // Mapeo de territorios de Sembrando Vida a estados de la República Mexicana
 const TERRITORIOS_ESTADOS = {
@@ -753,7 +748,7 @@ const puedeVerFiltradorTerritorio = computed(() => {
 })
 
 // IDs de usuarios del territorio seleccionado (para filtrado)
-let usuariosTerritorioIds = []
+let usuariosTerritorioIds = new Set()
 
 // Función para obtener info del territorio del admin
 const obtenerInfoTerritorio = () => {
@@ -799,14 +794,14 @@ const onTerritorioChange = () => {
   } else {
     // Limpiar estados si no hay territorio seleccionado
     estadosTerritorio.value = []
-    usuariosTerritorioIds = [] // Limpiar filtro de usuarios
+    usuariosTerritorioIds = new Set() // Limpiar filtro de usuarios
     console.log('🌍 Sin territorio seleccionado - mostrando todos')
 
     // Quitar contornos de estados
     quitarContornosEstados()
 
     // Restaurar contador de usuarios totales (en memoria, ya cargados)
-    totalUsuariosRegistrados.value = usuarios.value.length.toLocaleString('es')
+    totalUsuariosRegistrados.value = (esFacilitadorVisor && tecnicosIds ? tecnicosIds.size : resumenUsuarios.total).toLocaleString('es')
 
     // Mostrar todos los puntos (aplicar solo filtro de tipo si hay)
     aplicarFiltrosConTerritorio()
@@ -868,27 +863,13 @@ const actualizarEstadisticasConTerritorio = async () => {
   }
 }
 
-// Función para filtrar puntos del mapa por territorio
-// Filtra 100% en memoria usando `usuarios.value` (ya cargado al montar el
-// componente) — antes volvía a pedir /usuarios al backend en cada cambio
-// de filtro, añadiendo un round-trip de red innecesario que hacía sentir
-// el panel lento y no reactivo.
+// Función para filtrar puntos del mapa por territorio (100% en memoria, instantáneo:
+// cada punto ya trae el territorio de su persona)
 const filtrarPuntosPorTerritorio = (territorio) => {
-  if (!datosMapaOriginales.length) {
-    console.log('⚠️ No hay datos originales para filtrar')
-    return
-  }
-
-  // Filtrar usuarios que pertenecen al territorio seleccionado (en memoria)
-  usuariosTerritorioIds = usuarios.value
-    .filter(u => u.territorio === territorio)
-    .map(u => u.id)
-
-  console.log(`👥 Usuarios del territorio "${territorio}": ${usuariosTerritorioIds.length}`)
-
-  // Actualizar el contador de total usuarios con los del territorio
-  totalUsuariosRegistrados.value = usuariosTerritorioIds.length.toLocaleString('es')
-
+  usuariosTerritorioIds = new Set(
+    datosMapaOriginales.filter(p => p.usuario?.territorio === territorio).map(p => p.usuario_id)
+  )
+  totalUsuariosRegistrados.value = Number(resumenUsuarios.porTerritorio[territorio] || 0).toLocaleString('es')
   // Aplicar filtros (esto también aplicará el filtro de tipo si hay uno seleccionado)
   aplicarFiltrosConTerritorio()
 }
@@ -1002,233 +983,144 @@ const obtenerFechaCDMX = () => {
   return fechaCDMX;
 }
 
-// Función para cargar datos con manejo robusto de errores
-const cargarDatos = async (opciones = {}) => {
-  // soloActividad: actualización periódica (reutiliza la lista de usuarios ya cargada)
-  const soloActividad = !!(opciones && opciones.soloActividad === true && usuarios.value.length > 0)
-  // Evitar múltiples cargas simultáneas
-  const ahora = Date.now()
-  if (cargaEnProceso) {
-    console.log('🚫 Carga ya en proceso, omitiendo...')
-    return
+// ---------------------------------------------------------------------------
+// CARGA DE DATOS: una sola petición ligera (/visor/ubicaciones) con la última
+// ubicación de HOY de cada persona. Se pinta al instante con la última copia
+// guardada del día y se refresca en segundo plano.
+// ---------------------------------------------------------------------------
+const resumenUsuarios = reactive({ total: 0, porTerritorio: {} })
+const CLAVE_CACHE_VISOR = 'visor_ubicaciones_v1'
+
+const claveAlcance = () => `${authService.getTerritorioFilter() || ''}|${esFacilitadorVisor ? authService.getFacilitadorAdminId() : ''}|${localStorage.getItem('admin_token') ? 1 : 0}`
+const hoyCDMXTexto = () => { const d = obtenerFechaCDMX(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
+
+const leerCacheVisor = () => {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CLAVE_CACHE_VISOR) || 'null')
+    if (!c || c.clave !== claveAlcance() || c.dia !== hoyCDMXTexto()) return null
+    if (Date.now() - c.ts > 15 * 60 * 1000) return null
+    return c
+  } catch (e) { return null }
+}
+const guardarCacheVisor = (data, tecnicos) => {
+  try {
+    sessionStorage.setItem(CLAVE_CACHE_VISOR, JSON.stringify({ clave: claveAlcance(), dia: hoyCDMXTexto(), ts: Date.now(), data, tecnicos }))
+  } catch (e) { /* almacenamiento lleno: no es crítico */ }
+}
+
+const cargarUbicaciones = async (maxReintentos = 3) => {
+  const territorioFilter = authService.getTerritorioFilter()
+  const url = `${API_URL}/visor/ubicaciones` + (territorioFilter ? `?territorio=${encodeURIComponent(territorioFilter)}` : '')
+  const token = localStorage.getItem('admin_token')
+  for (let intento = 1; intento <= maxReintentos; intento++) {
+    try {
+      const r = await axios.get(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 20000 })
+      return r.data
+    } catch (err) {
+      if (err.response?.status === 401 || intento === maxReintentos) throw err
+      await new Promise(resolve => setTimeout(resolve, 800 * intento))
+    }
+  }
+}
+
+// Aplica una respuesta de /visor/ubicaciones (alcance, conteos, filtros y puntos)
+const procesarUbicaciones = (data, tecnicosArr, { desdeCache = false } = {}) => {
+  resumenUsuarios.total = Number(data.total_usuarios) || 0
+  resumenUsuarios.porTerritorio = data.por_territorio || {}
+
+  // ---- Alcance: quién puede ver qué ----
+  avisoAlcance.value = ''
+  idsPermitidos = null
+  if (esFacilitadorVisor) {
+    if (tecnicosArr) tecnicosIds = new Set(tecnicosArr.map(Number))
+    else if (!tecnicosIds) {
+      tecnicosIds = new Set()
+      avisoAlcance.value = 'No se pudieron verificar tus técnicos asignados. Intenta actualizar.'
+    }
+    idsPermitidos = tecnicosIds
+    textoAlcance.value = `Tus técnicos asignados (${tecnicosIds.size})`
+    if (tecnicosIds.size === 0 && !avisoAlcance.value) avisoAlcance.value = 'Aún no tienes técnicos asignados.'
+  } else if (territorioFijo.value) {
+    // el servidor ya entrega solo las personas de este territorio
+    textoAlcance.value = territorioFijo.value
+  } else {
+    textoAlcance.value = 'Todos los territorios'
   }
 
-  if (ahora - ultimaCarga < INTERVALO_MINIMO_CARGA) {
-    console.log('🚫 Demasiado pronto para recargar, omitiendo...')
-    return
+  // Últimas actividades por usuario (con coordenadas verificadas) dentro del alcance
+  let ultimasActividades = obtenerUltimasActividadesPorUsuario(data.puntos || [], data.sin_ubicacion_ids || [])
+  if (idsPermitidos) ultimasActividades = ultimasActividades.filter(a => idsPermitidos.has(Number(a.usuario_id)))
+  {
+    const conPunto = new Set(ultimasActividades.map(a => Number(a.usuario_id)))
+    puntosDescartados.value = [...usuariosSinCoordenadas].filter(id => !conPunto.has(Number(id)) && (!idsPermitidos || idsPermitidos.has(Number(id)))).length
   }
+
+  // Contador "usuarios registrados" dentro del alcance
+  if (!territorioSeleccionado.value) {
+    totalUsuariosRegistrados.value = (esFacilitadorVisor ? idsPermitidos.size : resumenUsuarios.total).toLocaleString('es')
+  }
+
+  // Guardar datos originales para el filtrado posterior (territorio, actividad y búsqueda)
+  if (!primeraCargaDatos) avisarCambioDeDatos()
+  if (!desdeCache) primeraCargaDatos = false
+  datosMapaOriginales = [...ultimasActividades]
+
+  // Si el mapa ya está listo se vuelven a aplicar los filtros activos; si no, se aplican al terminar de cargar
+  if (mapInitialized.value && puntosSource) {
+    if (territorioSeleccionado.value) filtrarPuntosPorTerritorio(territorioSeleccionado.value)
+    else aplicarFiltrosConTerritorio()
+  } else {
+    calcularConteos(ultimasActividades)
+    inicializarMapa(ultimasActividades)
+  }
+  hasDatosUsuario.value = true
+  loading.value = false
+}
+
+const cargarDatos = async (opciones = {}) => {
+  // soloActividad: actualización periódica (no repinta desde caché ni recarga estadísticas pesadas)
+  const soloActividad = !!(opciones && opciones.soloActividad === true && !primeraCargaDatos)
+  if (cargaEnProceso) return
+  const ahora = Date.now()
+  if (ahora - ultimaCarga < INTERVALO_MINIMO_CARGA) return
 
   cargaEnProceso = true
   ultimaCarga = ahora
-  loading.value = true
   error.value = ''
+  let pintado = false
 
   try {
-    console.log('🔄 Iniciando carga de datos para VisorMap...')
-
-    const token = localStorage.getItem('admin_token')
-
-    // Estadísticas del día y total de usuarios arrancan YA, en paralelo con
-    // registros/asistencias/usuarios — antes esperaban a que esos tres
-    // terminaran primero, retrasando innecesariamente el panel de contadores
-    // (por eso se veían en 0 varios segundos tras la primera carga).
+    // 1) Pintado inmediato con la última copia del día (si existe)
     if (!soloActividad) {
-      cargarEstadisticasDiaActual().catch(err => {
-        console.error('⚠️ Error al cargar estadísticas (no crítico):', err)
-      })
+      const c = leerCacheVisor()
+      if (c) { procesarUbicaciones(c.data, c.tecnicos, { desdeCache: true }); pintado = true }
+      else loading.value = true
+      cargarEstadisticasDiaActual().catch(err => console.error('⚠️ Error al cargar estadísticas (no crítico):', err))
     }
 
-    // Cargar datos con manejo individual de errores y reintentos
-    const [registrosData, asistenciasData, usuariosData, tecnicosData] = await Promise.allSettled([
-      cargarRegistrosConReintentos(token),
-      cargarAsistenciasConReintentos(),
-      soloActividad ? Promise.resolve(usuarios.value) : cargarUsuariosConReintentos(),
+    // 2) Datos frescos (y técnicos del facilitador) en paralelo
+    const [ubic, tecn] = await Promise.allSettled([
+      cargarUbicaciones(),
       (esFacilitadorVisor && (!soloActividad || !tecnicosIds))
         ? facilitadoresService.misTecnicos(authService.getFacilitadorAdminId())
         : Promise.resolve(null)
     ])
 
-    // Procesar resultados de registros
-    let registrosEnriquecidos = []
-    if (registrosData.status === 'fulfilled') {
-      console.log('✅ Registros cargados exitosamente')
-      const registrosRaw = Array.isArray(registrosData.value) ? registrosData.value : (registrosData.value.registros || [])
-      registrosEnriquecidos = await usuariosService.enriquecerRegistrosConUsuarios(registrosRaw)
-      registros.value = registrosEnriquecidos
-    } else {
-      console.error('❌ Error al cargar registros:', registrosData.reason)
-      registros.value = []
+    if (ubic.status !== 'fulfilled') {
+      if (ubic.reason?.response?.status === 401) { logout(); return }
+      throw ubic.reason
     }
-
-    // Procesar resultados de asistencias
-    let asistenciasResult = []
-    if (asistenciasData.status === 'fulfilled') {
-      console.log('✅ Asistencias cargadas exitosamente')
-      asistenciasResult = asistenciasData.value || []
-      asistencias.value = asistenciasResult
-    } else {
-      console.error('❌ Error al cargar asistencias:', asistenciasData.reason)
-      asistencias.value = []
-    }
-
-    // Procesar resultados de usuarios
-    if (usuariosData.status === 'fulfilled') {
-      console.log('✅ Usuarios cargados exitosamente')
-      usuarios.value = usuariosData.value || []
-    } else {
-      console.error('❌ Error al cargar usuarios:', usuariosData.reason)
-      usuarios.value = []
-    }
-
-    // ---- Alcance: quién puede ver qué ----
-    avisoAlcance.value = ''
-    idsPermitidos = null
-    if (esFacilitadorVisor) {
-      if (tecnicosData.status === 'fulfilled' && tecnicosData.value) {
-        tecnicosIds = new Set((tecnicosData.value.tecnicos || []).map(t => Number(t.id)))
-      } else if (!tecnicosIds) {
-        tecnicosIds = new Set()
-        avisoAlcance.value = 'No se pudieron verificar tus técnicos asignados. Intenta actualizar.'
-      }
-      idsPermitidos = tecnicosIds
-      textoAlcance.value = `Tus técnicos asignados (${tecnicosIds.size})`
-      if (tecnicosIds.size === 0 && !avisoAlcance.value) avisoAlcance.value = 'Aún no tienes técnicos asignados.'
-    } else if (territorioFijo.value) {
-      idsPermitidos = new Set(usuarios.value.filter(u => u.territorio === territorioFijo.value).map(u => Number(u.id)))
-      textoAlcance.value = territorioFijo.value
-      if (usuarios.value.length === 0) avisoAlcance.value = 'No se pudo verificar tu territorio. Intenta actualizar.'
-    } else {
-      textoAlcance.value = 'Todos los territorios'
-    }
-
-    // Calcular las últimas actividades por usuario (con coordenadas verificadas) y aplicar el alcance
-    let ultimasActividades = obtenerUltimasActividadesPorUsuario(registrosEnriquecidos, asistenciasResult)
-    if (idsPermitidos) ultimasActividades = ultimasActividades.filter(a => idsPermitidos.has(Number(a.usuario_id)))
-    console.log(`📊 Últimas actividades calculadas: ${ultimasActividades.length}`)
-    {
-      const conPunto = new Set(ultimasActividades.map(a => Number(a.usuario_id)))
-      puntosDescartados.value = [...usuariosSinCoordenadas].filter(id => !conPunto.has(Number(id)) && (!idsPermitidos || idsPermitidos.has(Number(id)))).length
-    }
-
-    // Usuarios dentro del alcance (para el contador del panel)
-    const usuariosEnAlcance = idsPermitidos ? usuarios.value.filter(u => idsPermitidos.has(Number(u.id))) : usuarios.value
-    if (!territorioSeleccionado.value) totalUsuariosRegistrados.value = (esFacilitadorVisor ? idsPermitidos.size : usuariosEnAlcance.length).toLocaleString('es')
-
-    // Guardar datos originales para filtrado posterior (territorio, actividad y búsqueda)
-    if (!primeraCargaDatos) avisarCambioDeDatos()
-    primeraCargaDatos = false
-    datosMapaOriginales = [...ultimasActividades]
-
-    // Si el mapa ya está listo se vuelven a aplicar los filtros activos; si no, se aplican al terminar de cargar
-    if (mapInitialized.value && puntosSource) {
-      if (territorioSeleccionado.value) filtrarPuntosPorTerritorio(territorioSeleccionado.value)
-      else aplicarFiltrosConTerritorio()
-    } else {
-      calcularConteos(ultimasActividades)
-      inicializarMapa(ultimasActividades)
-    }
-
-    hasDatosUsuario.value = true
-    loading.value = false
-
-    console.log('✅ Carga de datos completada exitosamente')
-
+    const tecnicosArr = (tecn.status === 'fulfilled' && tecn.value) ? (tecn.value.tecnicos || []).map(t => Number(t.id)) : null
+    procesarUbicaciones(ubic.value, tecnicosArr)
+    guardarCacheVisor(ubic.value, esFacilitadorVisor && tecnicosIds ? [...tecnicosIds] : null)
   } catch (err) {
-    console.error('❌ Error crítico al cargar datos:', err)
-    if (err.response?.status === 401) {
-      logout()
-    } else {
-      const errorMessage = err.response?.data?.detail || err.message || 'Error desconocido'
-      error.value = 'Error al cargar los datos: ' + errorMessage
-      loading.value = false
+    console.error('❌ Error al cargar datos del visor:', err)
+    if (!pintado && !hasDatosUsuario.value) {
+      error.value = 'Error al cargar los datos: ' + (err.response?.data?.detail || err.message || 'Error desconocido')
     }
+    loading.value = false
   } finally {
     cargaEnProceso = false
-  }
-}
-
-// Función auxiliar para cargar registros con reintentos
-const cargarRegistrosConReintentos = async (token, maxReintentos = 3) => {
-  // Obtener filtro de territorio si el admin es territorial
-  const territorioFilter = authService.getTerritorioFilter()
-
-  for (let intento = 1; intento <= maxReintentos; intento++) {
-    try {
-      // Construir URL con parámetro de territorio si aplica.
-      // page_size explícito en el tope de seguridad (5000) del backend:
-      // sin esto, el backend usa su default de 1000 y el mapa pierde
-      // silenciosamente los registros más antiguos.
-      let url = `${API_URL}/registros?page_size=5000`
-      if (territorioFilter) {
-        url += `&territorio=${encodeURIComponent(territorioFilter)}`
-        console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando registros del territorio: ${territorioFilter}`)
-      } else {
-        console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando todos los registros (admin global)...`)
-      }
-
-      const response = await axios.get(url, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        timeout: 15000 // Timeout de 15 segundos
-      })
-
-      return response.data
-
-    } catch (err) {
-      console.error(`❌ Error en intento ${intento} al cargar registros:`, err.message)
-
-      if (intento === maxReintentos) {
-        throw err
-      }
-
-      // Esperar más tiempo entre reintentos
-      await new Promise(resolve => setTimeout(resolve, 2000 * intento))
-    }
-  }
-}
-
-// Función auxiliar para cargar asistencias con reintentos
-const cargarAsistenciasConReintentos = async (maxReintentos = 3) => {
-  for (let intento = 1; intento <= maxReintentos; intento++) {
-    try {
-      console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando asistencias...`)
-
-      // Límite explícito alineado con el tope de seguridad del backend (20000)
-      return await asistenciasService.obtenerAsistenciasConUsuarios(20000)
-
-    } catch (err) {
-      console.error(`❌ Error en intento ${intento} al cargar asistencias:`, err.message)
-
-      if (intento === maxReintentos) {
-        throw err
-      }
-
-      // Esperar más tiempo entre reintentos
-      await new Promise(resolve => setTimeout(resolve, 2000 * intento))
-    }
-  }
-}
-
-// Función auxiliar para cargar usuarios con reintentos
-const cargarUsuariosConReintentos = async (maxReintentos = 3) => {
-  for (let intento = 1; intento <= maxReintentos; intento++) {
-    try {
-      console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando usuarios...`)
-
-      return await usuariosService.obtenerUsuarios()
-
-    } catch (err) {
-      console.error(`❌ Error en intento ${intento} al cargar usuarios:`, err.message)
-
-      if (intento === maxReintentos) {
-        throw err
-      }
-
-      // Esperar más tiempo entre reintentos
-      await new Promise(resolve => setTimeout(resolve, 2000 * intento))
-    }
   }
 }
 
@@ -1299,25 +1191,6 @@ const cargarEstadisticasDiaActual = async () => {
   }
 }
 
-// Función para cargar el total de usuarios registrados en el sistema
-const cargarTotalUsuarios = async () => {
-  try {
-    console.log('👥 Obteniendo total de usuarios registrados...')
-
-    // Usar el servicio de usuarios para obtener todos los usuarios
-    const usuarios = await usuariosService.obtenerUsuarios()
-
-    // Actualizar el contador con formato localizado
-    totalUsuariosRegistrados.value = usuarios.length.toLocaleString('es')
-
-    console.log(`✅ Total de usuarios registrados: ${totalUsuariosRegistrados.value}`)
-
-  } catch (error) {
-    console.error('❌ Error obteniendo total de usuarios:', error)
-    totalUsuariosRegistrados.value = '0'
-  }
-}
-
 // ---------------------------------------------------------------------------
 // COORDENADAS: cada punto debe quedar exactamente en su ubicación real
 // ---------------------------------------------------------------------------
@@ -1344,81 +1217,29 @@ const normalizarCoordenadas = (latRaw, lngRaw) => {
 const puntosDescartados = ref(0)   // personas con registros de hoy sin ubicación válida y sin otro registro válido
 let usuariosSinCoordenadas = new Set()
 
-// Obtener las últimas actividades por usuario (combinando registros y asistencias)
-const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
-  const mapaUsuarios = new Map()
-  const sinCoordenadas = new Set()
-
-  const considerar = (usuarioId, actividad) => {
-    const previa = mapaUsuarios.get(usuarioId)
-    if (!previa || actividad.fecha_actividad > previa.fecha_actividad) mapaUsuarios.set(usuarioId, actividad)
-  }
-
-  // Registros normales - SOLO DEL DÍA ACTUAL
-  registros.forEach(registro => {
-    // Verificar que sea del día actual
-    if (!esUbicacionReciente(registro.fecha_hora)) return
-    const c = normalizarCoordenadas(registro.latitud, registro.longitud)
-    if (!c) { sinCoordenadas.add(registro.usuario_id); return }
-
-    considerar(registro.usuario_id, {
-      ...registro,
-      // Conservar el tipo_actividad original (campo, gabinete, etc.)
-      tipo_actividad: registro.tipo_actividad || 'registro',
-      fecha_actividad: new Date(registro.fecha_hora),
+// Prepara los puntos recibidos del servidor (ya son la última actividad de hoy por persona):
+// valida y corrige coordenadas y descarta lo que no sea de hoy en CDMX
+const obtenerUltimasActividadesPorUsuario = (puntos, sinUbicacionIds = []) => {
+  const resultado = []
+  const sinCoordenadas = new Set(sinUbicacionIds)
+  puntos.forEach(p => {
+    if (!esUbicacionReciente(p.fecha_hora)) return
+    const c = normalizarCoordenadas(p.latitud, p.longitud)
+    if (!c) { sinCoordenadas.add(p.usuario_id); return }
+    const esAsistencia = p.tipo_actividad === 'entrada' || p.tipo_actividad === 'salida'
+    resultado.push({
+      ...p,
+      tipo_actividad: p.tipo_actividad || 'registro',
+      fecha_actividad: new Date(p.fecha_hora),
       latitud: c.lat,
-      longitud: c.lng
+      longitud: c.lng,
+      foto_entrada_url: p.tipo_actividad === 'entrada' ? p.foto_url : null,
+      foto_salida_url: p.tipo_actividad === 'salida' ? p.foto_url : null,
+      descripcion: p.descripcion || (esAsistencia ? (p.tipo_actividad === 'entrada' ? 'Entrada registrada' : 'Salida registrada') : '')
     })
   })
-
-  // Asistencias (entrada y salida) - SOLO DEL DÍA ACTUAL
-  asistencias.forEach(asistencia => {
-    const usuarioId = asistencia.usuario_id
-    const datosUsuario = {
-      nombre_completo: asistencia.nombre_usuario,
-      correo: asistencia.correo_usuario,
-      cargo: asistencia.cargo_usuario
-    }
-
-    if (asistencia.hora_entrada && esUbicacionReciente(asistencia.hora_entrada)) {
-      const c = normalizarCoordenadas(asistencia.latitud_entrada, asistencia.longitud_entrada)
-      if (!c) { sinCoordenadas.add(usuarioId) } else {
-        considerar(usuarioId, {
-          id: `entrada_${asistencia.id}`,
-          usuario_id: usuarioId,
-          usuario: datosUsuario,
-          tipo_actividad: 'entrada',
-          fecha_actividad: new Date(asistencia.hora_entrada),
-          fecha_hora: asistencia.hora_entrada,
-          latitud: c.lat,
-          longitud: c.lng,
-          foto_url: asistencia.foto_entrada_url,
-          descripcion: asistencia.descripcion_entrada || 'Entrada registrada'
-        })
-      }
-    }
-
-    if (asistencia.hora_salida && esUbicacionReciente(asistencia.hora_salida)) {
-      const c = normalizarCoordenadas(asistencia.latitud_salida, asistencia.longitud_salida)
-      if (!c) { sinCoordenadas.add(usuarioId) } else {
-        considerar(usuarioId, {
-          id: `salida_${asistencia.id}`,
-          usuario_id: usuarioId,
-          usuario: datosUsuario,
-          tipo_actividad: 'salida',
-          fecha_actividad: new Date(asistencia.hora_salida),
-          fecha_hora: asistencia.hora_salida,
-          latitud: c.lat,
-          longitud: c.lng,
-          foto_url: asistencia.foto_salida_url,
-          descripcion: asistencia.descripcion_salida || 'Salida registrada'
-        })
-      }
-    }
-  })
-
   usuariosSinCoordenadas = sinCoordenadas
-  return Array.from(mapaUsuarios.values())
+  return resultado
 }
 
 // Determinar el tipo de actividad para colores en el mapa usando horario CDMX
@@ -2478,16 +2299,16 @@ const aplicarFiltrosConTerritorio = () => {
     console.log('🎛️ Aplicando clasificador:', {
       filtroTipo: filtroTipo.value,
       territorio: territorioSeleccionado.value || 'Todos',
-      usuariosEnTerritorio: usuariosTerritorioIds.length
+      usuariosEnTerritorio: usuariosTerritorioIds.size
     })
 
     // Empezar con los datos originales (ya son las últimas actividades procesadas)
     let actividadesFiltradas = [...datosMapaOriginales]
 
     // Si hay territorio seleccionado, filtrar por usuarios del territorio
-    if (territorioSeleccionado.value && usuariosTerritorioIds.length > 0) {
+    if (territorioSeleccionado.value) {
       actividadesFiltradas = actividadesFiltradas.filter(punto =>
-        usuariosTerritorioIds.includes(punto.usuario_id)
+        usuariosTerritorioIds.has(punto.usuario_id)
       )
       console.log(`📍 Datos filtrados por territorio: ${actividadesFiltradas.length}`)
     }
@@ -2543,12 +2364,6 @@ const aplicarFiltrosConTerritorio = () => {
   } catch (error) {
     console.error('❌ Error al aplicar clasificador:', error)
   }
-}
-
-// Función para filtrar registros según criterios
-const filtrarRegistros = () => {
-  // Como ya no tenemos filtro de período, simplemente devolvemos todos los registros
-  return [...registros.value]
 }
 
 // Función para mostrar/ocultar filtros
