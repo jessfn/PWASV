@@ -6,14 +6,14 @@
       <div class="apple-orb apple-orb-2"></div>
       <div class="apple-orb apple-orb-3"></div>
     </div>
-    
+
     <!-- Importar fuentes modernas -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <Sidebar @logout="logout" />
-    
+
     <main class="main-content">
       <!-- ================== APPLE STICKY HEADER ================== -->
       <div class="apple-sticky-wrapper">
@@ -38,7 +38,7 @@
               </div>
               <p class="apple-page-subtitle">Seguimiento diario de registros en tiempo real</p>
             </div>
-            
+
             <button type="button" @click="alternarPanel" class="apple-panel-toggle" :title="panelVisible ? 'Ocultar controles' : 'Mostrar controles'" :aria-label="panelVisible ? 'Ocultar controles' : 'Mostrar controles'">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="2"/>
@@ -57,267 +57,70 @@
 
       <div class="page-content">
         <!-- ================== APPLE CONTROL PANEL ================== -->
-        <div class="apple-control-panel">
-          <div class="apple-panel-header">
-            <div class="apple-panel-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
+        <aside class="vp-panel" aria-label="Controles del mapa">
+          <div class="vp-head">
+            <div class="vp-head-text">
+              <h3>Controles</h3>
+              <p>Filtra y explora los registros</p>
             </div>
-            <h3 class="apple-panel-title">Controles</h3>
+            <span class="vp-live" :class="{ off: !!error || !isOnline }"><i></i>{{ error || !isOnline ? 'Sin conexión' : 'En línea' }}</span>
           </div>
-          
-          <!-- Apple Panel Content - Scrollable Wrapper -->
-          <div class="apple-panel-content">
-            
-            <!-- Estado Section -->
-            <div class="apple-panel-section">
-              <div class="apple-section-header">
-              <div class="apple-section-icon estado">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <polyline points="12 6 12 12 16 14"/>
-                </svg>
+
+          <div class="vp-body">
+            <section class="vp-resumen">
+              <div class="vp-kpi">
+                <b :key="totalPuntosEnMapa" class="vp-num">{{ totalPuntosEnMapa }}</b>
+                <small>ubicaciones en el mapa</small>
               </div>
-              <h4>Estado</h4>
-              <div v-if="!error" class="apple-status-badge active">
-                <span class="apple-pulse"></span>
-                En línea
+              <div class="vp-kpi">
+                <b class="vp-num">{{ totalUsuariosRegistrados }}</b>
+                <small>usuarios registrados</small>
               </div>
-            </div>
-            <div v-if="error" class="apple-error-message">
+            </section>
+
+            <div v-if="error" class="vp-error">
               <p>{{ error }}</p>
-              <button @click="recargarMapa" class="apple-retry-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21.5 2v6h-6M2.5 22v-6h6"/>
-                </svg>
-                Reintentar
-              </button>
+              <button type="button" @click="recargarMapa">Reintentar</button>
             </div>
-            <div v-else class="apple-status-info">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                <circle cx="12" cy="10" r="3"/>
-              </svg>
-              <span>{{ totalPuntosEnMapa }} ubicaciones</span>
-            </div>
-          </div>
-          
-          <!-- Clasificador Section -->
-          <div class="apple-panel-section">
-            <div class="apple-section-header clickable" @click="toggleFiltros">
-              <div class="apple-section-icon filter">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-                </svg>
-              </div>
-              <h4>Clasificador</h4>
-              <button class="apple-toggle-btn" :class="{ 'rotated': mostrarFiltros }">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"/>
-                </svg>
-              </button>
-            </div>
-            <div v-show="mostrarFiltros" class="apple-filter-controls">
-              <!-- Selector de territorio -->
-              <div v-if="puedeVerFiltradorTerritorio" class="apple-filter-group">
-                <label class="apple-filter-label">
-                  <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
-                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                  </svg>
-                  Territorio
-                </label>
-                <select v-model="territorioSeleccionado" class="apple-select" @change="onTerritorioChange">
+
+            <section v-if="puedeVerFiltradorTerritorio" class="vp-card">
+              <label class="vp-label" for="vp-territorio">Territorio</label>
+              <div class="vp-select">
+                <select id="vp-territorio" v-model="territorioSeleccionado" @change="onTerritorioChange">
                   <option value="">Todos los territorios</option>
                   <option v-for="territorio in listaTerritorio" :key="territorio" :value="territorio">{{ territorio }}</option>
                 </select>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </div>
-              <div class="apple-filter-group">
-                <label class="apple-filter-label">
-                  <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
-                    <path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
-                  </svg>
-                  Actividad
-                </label>
-                <select v-model="filtroTipo" class="apple-select" @change="aplicarFiltros">
-                  <option value="">Todas las actividades</option>
-                  <option value="entrada">Solo Entradas</option>
-                  <option value="salida">Solo Salidas</option>
-                  <option value="campo-hoy">Solo Campo (hoy)</option>
-                  <option value="gabinete-hoy">Solo Gabinete (hoy)</option>
-                  <option value="actividades-generales">Solo Actividades Total (Hoy)</option>
-                </select>
+            </section>
+
+            <section class="vp-card">
+              <div class="vp-card-title">
+                <span>Capas</span>
+                <button v-if="filtroTipo" type="button" class="vp-link" @click="elegirCapa('')">Mostrar todas</button>
               </div>
-            </div>
+              <div class="vp-capas">
+                <button
+                  v-for="c in capas"
+                  :key="c.clave || 'todas'"
+                  type="button"
+                  class="vp-capa"
+                  :class="{ activa: filtroTipo === c.clave }"
+                  :style="{ '--c': c.color }"
+                  :aria-pressed="filtroTipo === c.clave"
+                  @click="c.clave === '' ? elegirCapa('') : elegirCapa(c.clave)"
+                >
+                  <i class="vp-dot"></i>
+                  <span class="vp-capa-nombre">{{ c.nombre }}</span>
+                  <em :key="c.cuenta" class="vp-num">{{ estadisticasCargando && c.clave ? '…' : c.cuenta }}</em>
+                </button>
+              </div>
+            </section>
+
+            <p class="vp-tip">Toca un punto para ver su detalle · Rueda del ratón para acercar</p>
           </div>
-          
-          <!-- ================== APPLE STATS SECTION ================== -->
-          <div class="apple-panel-section">
-            <div class="apple-section-header">
-              <div class="apple-section-icon stats">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="18" y1="20" x2="18" y2="10"/>
-                  <line x1="12" y1="20" x2="12" y2="4"/>
-                  <line x1="6" y1="20" x2="6" y2="14"/>
-                </svg>
-              </div>
-              <h4>Estadísticas</h4>
-            </div>
-            <div class="apple-stats-grid">
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon burgundy">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                    <circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value burgundy">{{ totalUsuariosRegistrados }}</span>
-                <span class="apple-stat-label">Total Usuarios</span>
-              </div>
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon blue">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                    <polyline points="10 17 15 12 10 7"/>
-                    <line x1="15" y1="12" x2="3" y2="12"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value blue">{{ estadisticasCargando ? '…' : estadisticasDiaActual.entradasDia }}</span>
-                <span class="apple-stat-label">Entradas</span>
-              </div>
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon red">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                    <polyline points="16 17 21 12 16 7"/>
-                    <line x1="21" y1="12" x2="9" y2="12"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value red">{{ estadisticasCargando ? '…' : estadisticasDiaActual.salidasDia }}</span>
-                <span class="apple-stat-label">Salidas</span>
-              </div>
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon campo-green">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 18h18"/>
-                    <path d="M8 14v-4"/>
-                    <path d="M12 14v-6"/>
-                    <path d="M16 14v-8"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value campo-green">{{ estadisticasCargando ? '…' : estadisticasDiaActual.campoHoy }}</span>
-                <span class="apple-stat-label">Campo</span>
-              </div>
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon orange">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value orange">{{ estadisticasCargando ? '…' : estadisticasDiaActual.gabineteHoy }}</span>
-                <span class="apple-stat-label">Gabinete</span>
-              </div>
-              <div class="apple-stat-item">
-                <div class="apple-stat-icon gray">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                  </svg>
-                </div>
-                <span class="apple-stat-value gray">{{ estadisticasCargando ? '…' : (estadisticasDiaActual.campoHoy + estadisticasDiaActual.gabineteHoy) }}</span>
-                <span class="apple-stat-label">Total Hoy</span>
-              </div>
-            </div>
-          </div>
-          <!-- ================== APPLE LEYENDA SECTION ================== -->
-          <div class="apple-panel-section">
-            <div class="apple-section-header">
-              <div class="apple-section-icon legend">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="3" width="7" height="7"/>
-                  <rect x="14" y="3" width="7" height="7"/>
-                  <rect x="14" y="14" width="7" height="7"/>
-                  <rect x="3" y="14" width="7" height="7"/>
-                </svg>
-              </div>
-              <h4>Leyenda</h4>
-            </div>
-            <div class="apple-legend-grid">
-              <div class="apple-legend-group">
-                <span class="apple-legend-title">Asistencias</span>
-                <div class="apple-legend-item">
-                  <span class="apple-color-dot entrada"></span>
-                  <span>Entrada</span>
-                </div>
-                <div class="apple-legend-item">
-                  <span class="apple-color-dot salida"></span>
-                  <span>Salida</span>
-                </div>
-              </div>
-              <div class="apple-legend-group">
-                <span class="apple-legend-title">Actividades</span>
-                <div class="apple-legend-item">
-                  <span class="apple-color-dot campo"></span>
-                  <span>Campo</span>
-                </div>
-                <div class="apple-legend-item">
-                  <span class="apple-color-dot gabinete"></span>
-                  <span>Gabinete</span>
-                </div>
-                <div class="apple-legend-item">
-                  <span class="apple-color-dot total"></span>
-                  <span>General</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- ================== APPLE AYUDA SECTION ================== -->
-          <div class="apple-panel-section">
-            <div class="apple-section-header">
-              <div class="apple-section-icon help">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                  <line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-              </div>
-              <h4>Ayuda</h4>
-            </div>
-            <div class="apple-help-list">
-              <div class="apple-help-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="1"/>
-                  <circle cx="12" cy="5" r="1"/>
-                  <circle cx="12" cy="19" r="1"/>
-                </svg>
-                <span>Clic en grupos para expandir</span>
-              </div>
-              <div class="apple-help-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                  <circle cx="12" cy="10" r="3"/>
-                </svg>
-                <span>Clic en puntos ver detalles</span>
-              </div>
-              <div class="apple-help-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="8"/>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                  <line x1="11" y1="8" x2="11" y2="14"/>
-                  <line x1="8" y1="11" x2="14" y2="11"/>
-                </svg>
-                <span>Zoom para acercar/alejar</span>
-              </div>
-            </div>
-          </div>
-          
-          </div><!-- Close apple-panel-content -->
-        </div>
-        
+        </aside>
+
         <!-- ================== MAPA WRAPPER ================== -->
         <div class="apple-mapa-wrapper">
           <!-- Encabezado del territorio -->
@@ -341,7 +144,7 @@
               <span>{{ esAdminTerritorial ? 'Asignado' : 'Seleccionado' }}</span>
             </div>
           </div>
-          
+
           <div class="mapa-container">
           <div v-if="loading" class="loading-container">
             <div class="spinner-large"></div>
@@ -352,11 +155,11 @@
             <button @click="cargarDatos" class="retry-btn">Reintentar</button>
           </div>
           <div id="mapa-principal" class="mapa-area"></div>
-          
+
           <!-- Popup personalizado -->
-          <div v-show="showCustomPopup" 
-               class="custom-popup" 
-               :class="'popup-' + popupData.tipoClase" 
+          <div v-show="showCustomPopup"
+               class="custom-popup"
+               :class="'popup-' + popupData.tipoClase"
                :style="{ top: popupY + 'px', left: popupX + 'px' }">
             <div class="popup-header">
               <div class="popup-title">
@@ -393,7 +196,7 @@
                   <line x1="12" y1="8" x2="12" y2="12"/>
                   <line x1="12" y1="16" x2="12.01" y2="16"/>
                 </svg>
-                <strong>{{ 
+                <strong>{{
                   popupData.tipoActividad === 'campo' ? 'Actividad de Campo' :
                   popupData.tipoActividad === 'gabinete' ? 'Actividad de Gabinete' :
                   popupData.tipoActividad === 'entrada' ? 'Entrada' :
@@ -411,7 +214,7 @@
                   'Actividad'
                 }}</strong>
               </div>
-              
+
               <button class="popup-close-btn" @click="cerrarPopup" title="Cerrar">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -473,7 +276,7 @@
                           <span class="popup-detail-value">{{ popupData.usuarioId || 'N/A' }}</span>
                         </div>
                       </div>
-                      
+
                       <!-- Precisión GPS -->
                       <div v-if="popupData.precision" class="popup-detail-item">
                         <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -497,7 +300,7 @@
                           <span class="popup-detail-value status-value" :class="popupData.estadoConexion.toLowerCase()">{{ popupData.estadoConexion }}</span>
                         </div>
                       </div>
-                      
+
                       <!-- Coordenadas - Solo visible cuando expandido -->
                       <div class="popup-detail-item">
                         <svg class="popup-icon-small" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -511,15 +314,15 @@
                       </div>
                     </div>
                   </div>
-                  
+
                   <!-- Columna derecha: Imagen y Descripción -->
                   <div class="popup-image-column">
                     <!-- Imagen -->
                     <div v-if="popupData.imagenUrl" class="popup-image-section-compact">
                       <div class="popup-image-container-compact" @click="abrirImagenCompleta" style="cursor: pointer;" title="Click para ver imagen completa">
-                        <img :src="popupData.imagenUrl" 
-                             alt="Imagen del registro" 
-                             class="popup-image-compact" 
+                        <img :src="popupData.imagenUrl"
+                             alt="Imagen del registro"
+                             class="popup-image-compact"
                              @error="onImageError"
                              @load="onImageLoad" />
                       </div>
@@ -534,7 +337,7 @@
                         <span class="no-image-text">Sin imagen</span>
                       </div>
                     </div>
-                    
+
                     <!-- Descripción debajo de la imagen con scroll -->
                     <div v-if="popupData.descripcion" class="popup-description-section-compact">
                       <div class="popup-section-header">
@@ -563,7 +366,7 @@
                 </svg>
                 <div class="popup-coordenadas">{{ popupData.coordenadasTexto }}</div>
               </div>
-              
+
               <!-- Fecha y hora con iconos -->
               <div class="popup-datetime-section">
                 <div class="popup-row">
@@ -602,7 +405,7 @@
         </div><!-- Cierre de mapa-wrapper -->
       </div>
     </main>
-    
+
     <!-- Modal para ver imagen completa -->
     <div v-if="mostrarImagenCompleta" class="image-modal-overlay" @click="cerrarImagenCompleta">
       <div class="image-modal-container">
@@ -643,9 +446,7 @@ import asistenciasService from '../services/asistenciasService.js'
 import { estadisticasService } from '../services/estadisticasService.js'
 import authService from '../services/authService.js'
 
-// Mapa base: OpenStreetMap con relieve (sombreado + terreno 3D). Sin claves de acceso.
-//  - Calles y nombres: teselas de OpenStreetMap
-//  - Elevación: AWS Terrain Tiles (formato terrarium), públicas
+// Mapa base: OpenStreetMap (vista estándar, plana y rápida). El relieve es opcional (botón en el mapa).
 const ESTILO_OSM = {
   version: 8,
   sources: {
@@ -655,31 +456,36 @@ const ESTILO_OSM = {
       tileSize: 256,
       maxzoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-    },
-    relieve: {
-      type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-      encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 15,
-      attribution: 'Relieve: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>'
     }
   },
-  layers: [
-    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-saturation': -0.15, 'raster-contrast': 0.05 } },
-    {
-      id: 'sombreado',
-      type: 'hillshade',
-      source: 'relieve',
-      minzoom: 5.5,
-      paint: {
-        'hillshade-exaggeration': 0.55,
-        'hillshade-shadow-color': '#2c3a2a',
-        'hillshade-highlight-color': '#ffffff',
-        'hillshade-accent-color': '#5b6b4f'
-      }
+  layers: [{ id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-fade-duration': 120 } }]
+}
+
+// Relieve opcional: se agrega solo cuando la persona lo pide (elevación pública de AWS Terrain Tiles)
+const activarRelieve = (m, activo) => {
+  if (activo) {
+    if (!m.getSource('relieve')) {
+      m.addSource('relieve', {
+        type: 'raster-dem',
+        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding: 'terrarium',
+        tileSize: 256,
+        maxzoom: 15,
+        attribution: 'Relieve: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>'
+      })
+      m.addLayer({
+        id: 'sombreado', type: 'hillshade', source: 'relieve', minzoom: 5.5,
+        paint: { 'hillshade-exaggeration': 0.55, 'hillshade-shadow-color': '#2c3a2a', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5b6b4f' }
+      }, m.getLayer('unclustered-point') ? undefined : undefined)
     }
-  ]
+    if (m.getLayer('sombreado')) m.setLayoutProperty('sombreado', 'visibility', 'visible')
+    m.setTerrain({ source: 'relieve', exaggeration: 1.3 })
+    m.easeTo({ pitch: 55, duration: 700 })
+  } else {
+    m.setTerrain(null)
+    if (m.getLayer('sombreado')) m.setLayoutProperty('sombreado', 'visibility', 'none')
+    m.easeTo({ pitch: 0, bearing: 0, duration: 600 })
+  }
 }
 
 const router = useRouter()
@@ -713,6 +519,30 @@ const alternarPanel = () => {
   try { localStorage.setItem('visor_panel', panelVisible.value ? '1' : '0') } catch (e) { /* sin almacenamiento */ }
 }
 let observadorTamano = null
+
+// --- Animaciones y encuadre de los puntos ---
+let uidsVistos = new Set()          // puntos que ya estaban en el mapa
+let primeraCarga = true             // la primera vez entran con fundido; después solo los nuevos con una onda
+let ajustarVistaPendiente = true    // encuadrar solo al cargar o al cambiar el filtro (no en cada actualización)
+let animPulso = 0
+
+const lanzarOnda = (m, uids) => {
+  if (!uids.length || !m.getLayer('puntos-pulso')) return
+  cancelAnimationFrame(animPulso)
+  m.setFilter('puntos-pulso', ['in', ['get', 'uid'], ['literal', uids.slice(0, 200)]])
+  const inicio = performance.now()
+  const DUR = 1700
+  const paso = (t) => {
+    const k = Math.min(1, (t - inicio) / DUR)
+    const e = 1 - Math.pow(1 - k, 3)
+    const ciclo = (e * 2) % 1 // dos ondas seguidas
+    m.setPaintProperty('puntos-pulso', 'circle-radius', 6 + 22 * ciclo)
+    m.setPaintProperty('puntos-pulso', 'circle-stroke-opacity', 0.8 * (1 - ciclo))
+    if (k < 1) animPulso = requestAnimationFrame(paso)
+    else { m.setPaintProperty('puntos-pulso', 'circle-stroke-opacity', 0); m.setFilter('puntos-pulso', ['==', ['get', 'uid'], '']) }
+  }
+  animPulso = requestAnimationFrame(paso)
+}
 // Márgenes al encuadrar puntos: deja libres el encabezado y el panel flotantes
 const paddingVista = () => ({ top: 110, bottom: 50, left: panelVisible.value ? 330 : 50, right: 60 })
 
@@ -890,6 +720,7 @@ const obtenerInfoTerritorio = () => {
 
 // Función para manejar el cambio de territorio por admin general
 const onTerritorioChange = () => {
+  ajustarVistaPendiente = true
   // Restablecer el filtro de tipo de actividad a "Todas las actividades"
   filtroTipo.value = ''
 
@@ -930,49 +761,49 @@ const onTerritorioChange = () => {
 const actualizarEstadisticasConTerritorio = async () => {
   try {
     const token = localStorage.getItem('admin_token')
-    
+
     // Determinar el territorio a usar (territorial fijo o seleccionado por usuario con permiso)
-    const territorioFiltro = esAdminTerritorial.value 
-      ? territorioAdmin.value 
+    const territorioFiltro = esAdminTerritorial.value
+      ? territorioAdmin.value
       : (puedeVerFiltradorTerritorio.value ? territorioSeleccionado.value : null)
-    
+
     // Construir URL con filtro de territorio si aplica
     let urlEstadisticas = `${API_URL}/estadisticas/dia-actual`
     let urlTipoActividad = `${API_URL}/estadisticas/tipo-actividad`
-    
+
     if (territorioFiltro) {
       const territorioEncoded = encodeURIComponent(territorioFiltro)
       urlEstadisticas += `?territorio=${territorioEncoded}`
       urlTipoActividad += `?territorio=${territorioEncoded}`
     }
-    
+
     console.log(`📊 Actualizando estadísticas... ${territorioFiltro ? `Territorio: ${territorioFiltro}` : 'Todos los territorios'}`)
-    
+
     // Obtener estadísticas del día actual
     const respEstadisticas = await axios.get(urlEstadisticas, {
       headers: { 'Authorization': `Bearer ${token}` }
     })
-    
+
     const estadisticas = respEstadisticas.data.estadisticas || respEstadisticas.data
     // El backend devuelve snake_case, pero también verificar camelCase por compatibilidad
     estadisticasDiaActual.totalUsuariosDia = estadisticas.total_usuarios_dia || estadisticas.totalUsuariosDia || 0
     estadisticasDiaActual.entradasDia = estadisticas.entradas_dia || estadisticas.entradasDia || 0
     estadisticasDiaActual.salidasDia = estadisticas.salidas_dia || estadisticas.salidasDia || 0
     estadisticasDiaActual.actividadesDia = estadisticas.actividades_dia || estadisticas.actividadesDia || 0
-    
+
     // Obtener estadísticas por tipo de actividad
     const respTipos = await axios.get(urlTipoActividad)
     const estadisticasTipos = respTipos.data.estadisticas_tipo
     estadisticasDiaActual.campoHoy = estadisticasTipos.dia_actual?.campo || 0
     estadisticasDiaActual.gabineteHoy = estadisticasTipos.dia_actual?.gabinete || 0
-    
+
     console.log('✅ Estadísticas actualizadas:', {
       entradas: estadisticasDiaActual.entradasDia,
       salidas: estadisticasDiaActual.salidasDia,
       campo: estadisticasDiaActual.campoHoy,
       gabinete: estadisticasDiaActual.gabineteHoy
     })
-    
+
   } catch (error) {
     console.error('❌ Error actualizando estadísticas:', error)
   }
@@ -1007,27 +838,27 @@ const filtrarPuntosPorTerritorio = (territorio) => {
 const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
   try {
     const estadosDelTerritorio = TERRITORIOS_ESTADOS[territorio]
-    
+
     if (!estadosDelTerritorio || estadosDelTerritorio.length === 0) {
       console.log(`⚠️ No se encontraron estados para el territorio: ${territorio}`)
       return
     }
-    
+
     console.log(`📍 Territorio "${territorio}" - Mostrando estados: ${estadosDelTerritorio.join(', ')}`)
-    
+
     // Si no tenemos el GeoJSON cargado, cargarlo
     if (!estadosGeoJsonData) {
       console.log('🗺️ Cargando GeoJSON de estados de México...')
       const response = await fetch(MEXICO_STATES_GEOJSON_URL)
-      
+
       if (!response.ok) {
         throw new Error(`Error al cargar GeoJSON: ${response.status}`)
       }
-      
+
       estadosGeoJsonData = await response.json()
       console.log('✅ GeoJSON cargado correctamente')
     }
-    
+
     // Si las capas ya existen, solo actualizar el filtro
     if (estadosLayerAdded) {
       const filtroEstados = [
@@ -1035,7 +866,7 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
         ['get', 'name'],
         ['literal', estadosDelTerritorio]
       ]
-      
+
       if (mapInstance.getLayer('estados-highlight')) {
         mapInstance.setFilter('estados-highlight', filtroEstados)
       }
@@ -1045,12 +876,12 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
       if (mapInstance.getLayer('estados-outline-inner')) {
         mapInstance.setFilter('estados-outline-inner', filtroEstados)
       }
-      
+
       // Ajustar vista a los estados usando el GeoJSON guardado
       ajustarVistaAEstados(mapInstance, estadosGeoJsonData, estadosDelTerritorio)
       return
     }
-    
+
     // Agregar fuente de datos de estados
     if (!mapInstance.getSource('estados-mexico')) {
       mapInstance.addSource('estados-mexico', {
@@ -1058,10 +889,10 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
         data: estadosGeoJsonData
       })
     }
-    
+
     // Determinar la capa de referencia
     const capaReferencia = mapInstance.getLayer('unclustered-point') ? 'unclustered-point' : undefined
-    
+
     // Agregar capa de relleno gris
     if (!mapInstance.getLayer('estados-fill')) {
       mapInstance.addLayer({
@@ -1075,7 +906,7 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
         }
       }, capaReferencia)
     }
-    
+
     // Agregar capa de contorno café
     if (!mapInstance.getLayer('estados-highlight')) {
       mapInstance.addLayer({
@@ -1090,13 +921,13 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
         }
       }, capaReferencia)
     }
-    
+
     estadosLayerAdded = true
     console.log('✅ Contornos de estados agregados')
-    
+
     // Ajustar vista
     ajustarVistaAEstados(mapInstance, estadosGeoJsonData, estadosDelTerritorio)
-    
+
   } catch (err) {
     console.error('❌ Error al cargar contornos de estados:', err)
   }
@@ -1105,7 +936,7 @@ const cargarContornosEstadosPorTerritorio = async (mapInstance, territorio) => {
 // Función para quitar contornos de estados
 const quitarContornosEstados = () => {
   if (!map) return
-  
+
   try {
     // Remover capas
     if (map.getLayer('estados-fill')) {
@@ -1117,15 +948,15 @@ const quitarContornosEstados = () => {
     if (map.getLayer('estados-outline-inner')) {
       map.removeLayer('estados-outline-inner')
     }
-    
+
     // Remover fuente
     if (map.getSource('estados-mexico')) {
       map.removeSource('estados-mexico')
     }
-    
+
     estadosLayerAdded = false
     console.log('🗑️ Contornos de estados removidos')
-    
+
   } catch (err) {
     console.error('❌ Error quitando contornos:', err)
   }
@@ -1139,7 +970,7 @@ const obtenerFechaCDMX = () => {
   const offsetCDMX = -6 * 60; // -6 horas en minutos
   const utcOffset = fechaUTC.getTimezoneOffset(); // Offset local en minutos
   const totalOffset = offsetCDMX + utcOffset; // Diferencia entre local y CDMX
-  
+
   const fechaCDMX = new Date(fechaUTC.getTime() + totalOffset * 60000);
   return fechaCDMX;
 }
@@ -1152,17 +983,17 @@ const cargarDatos = async () => {
     console.log('🚫 Carga ya en proceso, omitiendo...')
     return
   }
-  
+
   if (ahora - ultimaCarga < INTERVALO_MINIMO_CARGA) {
     console.log('🚫 Demasiado pronto para recargar, omitiendo...')
     return
   }
-  
+
   cargaEnProceso = true
   ultimaCarga = ahora
   loading.value = true
   error.value = ''
-  
+
   try {
     console.log('🔄 Iniciando carga de datos para VisorMap...')
 
@@ -1185,7 +1016,7 @@ const cargarDatos = async () => {
       cargarAsistenciasConReintentos(),
       cargarUsuariosConReintentos()
     ])
-    
+
     // Procesar resultados de registros
     let registrosEnriquecidos = []
     if (registrosData.status === 'fulfilled') {
@@ -1197,7 +1028,7 @@ const cargarDatos = async () => {
       console.error('❌ Error al cargar registros:', registrosData.reason)
       registros.value = []
     }
-    
+
     // Procesar resultados de asistencias
     let asistenciasResult = []
     if (asistenciasData.status === 'fulfilled') {
@@ -1208,7 +1039,7 @@ const cargarDatos = async () => {
       console.error('❌ Error al cargar asistencias:', asistenciasData.reason)
       asistencias.value = []
     }
-    
+
     // Procesar resultados de usuarios
     if (usuariosData.status === 'fulfilled') {
       console.log('✅ Usuarios cargados exitosamente')
@@ -1217,24 +1048,24 @@ const cargarDatos = async () => {
       console.error('❌ Error al cargar usuarios:', usuariosData.reason)
       usuarios.value = []
     }
-    
+
     // Calcular las últimas actividades por usuario
     const ultimasActividades = obtenerUltimasActividadesPorUsuario(registrosEnriquecidos, asistenciasResult)
     console.log(`📊 Últimas actividades calculadas: ${ultimasActividades.length}`)
-    
+
     // Guardar datos originales para filtrado posterior por territorio
     datosMapaOriginales = [...ultimasActividades]
-    
+
     // inicializarMapa decide internamente si debe crear el mapa, aplicar los
     // datos cuando termine de cargar, o actualizar los puntos si ya está listo
     inicializarMapa(ultimasActividades)
-    
+
     hasDatosUsuario.value = true
     loading.value = false
     totalPuntosEnMapa.value = ultimasActividades.length
-    
+
     console.log('✅ Carga de datos completada exitosamente')
-    
+
   } catch (err) {
     console.error('❌ Error crítico al cargar datos:', err)
     if (err.response?.status === 401) {
@@ -1253,7 +1084,7 @@ const cargarDatos = async () => {
 const cargarRegistrosConReintentos = async (token, maxReintentos = 3) => {
   // Obtener filtro de territorio si el admin es territorial
   const territorioFilter = authService.getTerritorioFilter()
-  
+
   for (let intento = 1; intento <= maxReintentos; intento++) {
     try {
       // Construir URL con parámetro de territorio si aplica.
@@ -1267,7 +1098,7 @@ const cargarRegistrosConReintentos = async (token, maxReintentos = 3) => {
       } else {
         console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando todos los registros (admin global)...`)
       }
-      
+
       const response = await axios.get(url, {
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -1275,16 +1106,16 @@ const cargarRegistrosConReintentos = async (token, maxReintentos = 3) => {
         },
         timeout: 15000 // Timeout de 15 segundos
       })
-      
+
       return response.data
-      
+
     } catch (err) {
       console.error(`❌ Error en intento ${intento} al cargar registros:`, err.message)
-      
+
       if (intento === maxReintentos) {
         throw err
       }
-      
+
       // Esperar más tiempo entre reintentos
       await new Promise(resolve => setTimeout(resolve, 2000 * intento))
     }
@@ -1299,14 +1130,14 @@ const cargarAsistenciasConReintentos = async (maxReintentos = 3) => {
 
       // Límite explícito alineado con el tope de seguridad del backend (20000)
       return await asistenciasService.obtenerAsistenciasConUsuarios(20000)
-      
+
     } catch (err) {
       console.error(`❌ Error en intento ${intento} al cargar asistencias:`, err.message)
-      
+
       if (intento === maxReintentos) {
         throw err
       }
-      
+
       // Esperar más tiempo entre reintentos
       await new Promise(resolve => setTimeout(resolve, 2000 * intento))
     }
@@ -1318,16 +1149,16 @@ const cargarUsuariosConReintentos = async (maxReintentos = 3) => {
   for (let intento = 1; intento <= maxReintentos; intento++) {
     try {
       console.log(`🔄 Intento ${intento}/${maxReintentos} - Cargando usuarios...`)
-      
+
       return await usuariosService.obtenerUsuarios()
-      
+
     } catch (err) {
       console.error(`❌ Error en intento ${intento} al cargar usuarios:`, err.message)
-      
+
       if (intento === maxReintentos) {
         throw err
       }
-      
+
       // Esperar más tiempo entre reintentos
       await new Promise(resolve => setTimeout(resolve, 2000 * intento))
     }
@@ -1338,22 +1169,22 @@ const cargarUsuariosConReintentos = async (maxReintentos = 3) => {
 const cargarEstadisticasDiaActual = async () => {
   try {
     console.log('📊 Cargando estadísticas del día actual CDMX...')
-    
+
     // Obtener estadísticas completas del día actual (ya incluye filtro por territorio si es admin territorial)
     const estadisticas = await estadisticasService.obtenerEstadisticasDiaActual()
-    
+
     // Actualizar el objeto reactivo
     estadisticasDiaActual.totalUsuariosDia = estadisticas.totalUsuariosDia || 0
     estadisticasDiaActual.entradasDia = estadisticas.entradasDia || 0
     estadisticasDiaActual.salidasDia = estadisticas.salidasDia || 0
     estadisticasDiaActual.actividadesDia = estadisticas.actividadesDia || 0
     estadisticasDiaActual.fechaCDMX = estadisticas.fechaCDMX
-    
+
     // Obtener estadísticas por tipo de actividad (con filtro de territorio si aplica)
     try {
       // Verificar si el admin es territorial para agregar el filtro
       let urlTipoActividad = `${API_URL}/estadisticas/tipo-actividad`
-      
+
       try {
         const userDataStr = localStorage.getItem('admin_user_data')
         if (userDataStr) {
@@ -1366,14 +1197,14 @@ const cargarEstadisticasDiaActual = async () => {
       } catch (e) {
         console.warn('⚠️ Error obteniendo territorio del admin:', e)
       }
-      
+
       const respuestaTipos = await axios.get(urlTipoActividad)
       const estadisticasTipos = respuestaTipos.data.estadisticas_tipo
-      
+
       // Actualizar contadores específicos por tipo
       estadisticasDiaActual.campoHoy = estadisticasTipos.dia_actual?.campo || 0
       estadisticasDiaActual.gabineteHoy = estadisticasTipos.dia_actual?.gabinete || 0
-      
+
       console.log('📊 Estadísticas por tipo cargadas:', {
         campo: estadisticasDiaActual.campoHoy,
         gabinete: estadisticasDiaActual.gabineteHoy,
@@ -1384,9 +1215,9 @@ const cargarEstadisticasDiaActual = async () => {
       estadisticasDiaActual.campoHoy = 0
       estadisticasDiaActual.gabineteHoy = 0
     }
-    
+
     console.log('✅ Estadísticas del día actualizadas:', estadisticasDiaActual)
-    
+
   } catch (error) {
     console.error('❌ Error cargando estadísticas del día:', error)
     // Si hay error, mantener valores en 0 o usar fallback local
@@ -1405,15 +1236,15 @@ const cargarEstadisticasDiaActual = async () => {
 const cargarTotalUsuarios = async () => {
   try {
     console.log('👥 Obteniendo total de usuarios registrados...')
-    
+
     // Usar el servicio de usuarios para obtener todos los usuarios
     const usuarios = await usuariosService.obtenerUsuarios()
-    
+
     // Actualizar el contador con formato localizado
     totalUsuariosRegistrados.value = usuarios.length.toLocaleString('es')
-    
+
     console.log(`✅ Total de usuarios registrados: ${totalUsuariosRegistrados.value}`)
-    
+
   } catch (error) {
     console.error('❌ Error obteniendo total de usuarios:', error)
     totalUsuariosRegistrados.value = '0'
@@ -1423,17 +1254,17 @@ const cargarTotalUsuarios = async () => {
 // Obtener las últimas actividades por usuario (combinando registros y asistencias)
 const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
   const mapaUsuarios = new Map()
-  
+
   // Procesar registros normales - SOLO DEL DÍA ACTUAL
   registros.forEach(registro => {
     if (!registro.latitud || !registro.longitud) return
-    
+
     // Verificar que sea del día actual
     if (!esUbicacionReciente(registro.fecha_hora)) return
-    
+
     const usuarioId = registro.usuario_id
     const fechaHora = new Date(registro.fecha_hora)
-    
+
     const actividad = {
       ...registro,
       // Conservar el tipo_actividad original (campo, gabinete, etc.)
@@ -1442,23 +1273,23 @@ const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
       latitud: parseFloat(registro.latitud),
       longitud: parseFloat(registro.longitud)
     }
-    
-    if (!mapaUsuarios.has(usuarioId) || 
+
+    if (!mapaUsuarios.has(usuarioId) ||
         fechaHora > mapaUsuarios.get(usuarioId).fecha_actividad) {
       mapaUsuarios.set(usuarioId, actividad)
     }
   })
-  
+
   // Procesar asistencias (entrada y salida) - SOLO DEL DÍA ACTUAL
   asistencias.forEach(asistencia => {
     const usuarioId = asistencia.usuario_id
-    
+
     // Procesar entrada si existe
     if (asistencia.hora_entrada && asistencia.latitud_entrada && asistencia.longitud_entrada) {
       // Solo si es del día actual
       if (esUbicacionReciente(asistencia.hora_entrada)) {
         const fechaEntrada = new Date(asistencia.hora_entrada)
-        
+
         const actividadEntrada = {
           id: `entrada_${asistencia.id}`,
           usuario_id: usuarioId,
@@ -1475,20 +1306,20 @@ const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
           foto_url: asistencia.foto_entrada_url,
           descripcion: asistencia.descripcion_entrada || 'Entrada registrada'
         }
-        
-        if (!mapaUsuarios.has(usuarioId) || 
+
+        if (!mapaUsuarios.has(usuarioId) ||
             fechaEntrada > mapaUsuarios.get(usuarioId).fecha_actividad) {
           mapaUsuarios.set(usuarioId, actividadEntrada)
         }
       }
     }
-    
+
     // Procesar salida si existe
     if (asistencia.hora_salida && asistencia.latitud_salida && asistencia.longitud_salida) {
       // Solo si es del día actual
       if (esUbicacionReciente(asistencia.hora_salida)) {
         const fechaSalida = new Date(asistencia.hora_salida)
-        
+
         const actividadSalida = {
           id: `salida_${asistencia.id}`,
           usuario_id: usuarioId,
@@ -1505,19 +1336,19 @@ const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
           foto_url: asistencia.foto_salida_url,
           descripcion: asistencia.descripcion_salida || 'Salida registrada'
         }
-        
-        if (!mapaUsuarios.has(usuarioId) || 
+
+        if (!mapaUsuarios.has(usuarioId) ||
             fechaSalida > mapaUsuarios.get(usuarioId).fecha_actividad) {
           mapaUsuarios.set(usuarioId, actividadSalida)
         }
       }
     }
   })
-  
+
   // Convertir el mapa de vuelta a un array
   return Array.from(mapaUsuarios.values()).filter(a => {
     // Verificar que las coordenadas sean válidas
-    return !isNaN(a.latitud) && !isNaN(a.longitud) && 
+    return !isNaN(a.latitud) && !isNaN(a.longitud) &&
            Math.abs(a.latitud) <= 90 && Math.abs(a.longitud) <= 180
   })
 }
@@ -1526,7 +1357,7 @@ const obtenerUltimasActividadesPorUsuario = (registros, asistencias) => {
 const determinarTipoActividad = (actividad) => {
   // Verificar si la actividad ocurrió hoy en horario CDMX
   const esActividadDeHoy = esUbicacionReciente(actividad.fecha_hora);
-  
+
   // CASO 1: Si la actividad es de tipo entrada
   if (actividad.tipo_actividad === 'entrada') {
     // Si la entrada es de hoy (CDMX): Mediumblue
@@ -1537,13 +1368,13 @@ const determinarTipoActividad = (actividad) => {
         descripcion: 'Entrada de Hoy',
         color: 'rgb(0, 0, 205)' // Mediumblue
       };
-    } 
+    }
     // Filtrar registros antiguos (no mostrar)
     else {
       return null;
     }
   }
-  
+
   // CASO 2: Si la actividad es de tipo salida
   else if (actividad.tipo_actividad === 'salida') {
     // Si la salida es de hoy (CDMX): Rojo
@@ -1560,7 +1391,7 @@ const determinarTipoActividad = (actividad) => {
       return null;
     }
   }
-  
+
   // CASO 3: Actividades de Campo
   else if (actividad.tipo_actividad === 'campo') {
     // Si la actividad de campo es de hoy (CDMX): Limegreen
@@ -1577,7 +1408,7 @@ const determinarTipoActividad = (actividad) => {
       return null;
     }
   }
-  
+
   // CASO 4: Actividades de Gabinete
   else if (actividad.tipo_actividad === 'gabinete') {
     // Si la actividad de gabinete es de hoy (CDMX): Darkorange
@@ -1594,7 +1425,7 @@ const determinarTipoActividad = (actividad) => {
       return null;
     }
   }
-  
+
   // CASO 5: Actividades sin tipo específico (por compatibilidad)
   else {
     // Si el registro es de hoy (CDMX): Limegreen (asumir campo por defecto)
@@ -1618,23 +1449,23 @@ const cargarContornosEstados = async (mapInstance) => {
   try {
     // Obtener el territorio del admin actual
     const territorioAdmin = authService.getTerritorio()
-    
+
     // Si no es admin territorial, no mostrar contornos
     if (!territorioAdmin) {
       console.log('📍 Admin global - no se muestran contornos de estados')
       return
     }
-    
+
     // Obtener los estados correspondientes al territorio
     const estadosDelTerritorio = TERRITORIOS_ESTADOS[territorioAdmin]
-    
+
     if (!estadosDelTerritorio || estadosDelTerritorio.length === 0) {
       console.log(`⚠️ No se encontraron estados para el territorio: ${territorioAdmin}`)
       return
     }
-    
+
     console.log(`📍 Admin territorial de "${territorioAdmin}" - Mostrando estados: ${estadosDelTerritorio.join(', ')}`)
-    
+
     // Evitar agregar la capa múltiples veces
     if (estadosLayerAdded) {
       console.log('📍 Capa de estados ya existe, actualizando filtro...')
@@ -1655,24 +1486,24 @@ const cargarContornosEstados = async (mapInstance) => {
       }
       return
     }
-    
+
     // Cargar el GeoJSON de estados de México
     console.log('🗺️ Cargando GeoJSON de estados de México...')
     const response = await fetch(MEXICO_STATES_GEOJSON_URL)
-    
+
     if (!response.ok) {
       throw new Error(`Error al cargar GeoJSON: ${response.status}`)
     }
-    
+
     const geojsonData = await response.json()
     console.log('✅ GeoJSON cargado correctamente, estados encontrados:', geojsonData.features?.length)
-    
+
     // Debug: mostrar nombres de estados disponibles
     if (geojsonData.features) {
       const nombresEstados = geojsonData.features.map(f => f.properties.name)
       console.log('📋 Estados en GeoJSON:', nombresEstados)
     }
-    
+
     // Agregar fuente de datos de estados
     if (!mapInstance.getSource('estados-mexico')) {
       mapInstance.addSource('estados-mexico', {
@@ -1680,10 +1511,10 @@ const cargarContornosEstados = async (mapInstance) => {
         data: geojsonData
       })
     }
-    
+
     // Determinar la capa de referencia para agregar debajo de los puntos
     const capaReferencia = mapInstance.getLayer('unclustered-point') ? 'unclustered-point' : undefined
-    
+
     // Agregar capa de relleno gris con transparencia
     if (!mapInstance.getLayer('estados-fill')) {
       mapInstance.addLayer({
@@ -1701,7 +1532,7 @@ const cargarContornosEstados = async (mapInstance) => {
         }
       }, capaReferencia) // Agregar debajo de los puntos si existe
     }
-    
+
     // Agregar capa de contorno café preciso
     if (!mapInstance.getLayer('estados-highlight')) {
       mapInstance.addLayer({
@@ -1720,16 +1551,16 @@ const cargarContornosEstados = async (mapInstance) => {
         }
       }, capaReferencia) // Agregar debajo de los puntos si existe
     }
-    
+
     // Eliminar la segunda capa de contorno (ya no es necesaria con línea más fina)
     // La capa principal es suficiente para un contorno preciso y elegante
-    
+
     estadosLayerAdded = true
     console.log('✅ Contornos de estados agregados correctamente')
-    
+
     // Ajustar el zoom para mostrar los estados del territorio
     ajustarVistaAEstados(mapInstance, geojsonData, estadosDelTerritorio)
-    
+
   } catch (err) {
     console.error('❌ Error al cargar contornos de estados:', err)
   }
@@ -1741,12 +1572,12 @@ const ajustarVistaAEstados = (mapInstance, geojsonData, estadosDelTerritorio) =>
     // Encontrar los bounds de los estados del territorio
     let minLng = Infinity, maxLng = -Infinity
     let minLat = Infinity, maxLat = -Infinity
-    
+
     geojsonData.features.forEach(feature => {
       if (estadosDelTerritorio.includes(feature.properties.name)) {
         // Obtener las coordenadas del feature
         const coords = feature.geometry.coordinates
-        
+
         // Función recursiva para procesar coordenadas
         const processCoords = (coordArray) => {
           if (typeof coordArray[0] === 'number') {
@@ -1760,16 +1591,16 @@ const ajustarVistaAEstados = (mapInstance, geojsonData, estadosDelTerritorio) =>
             coordArray.forEach(c => processCoords(c))
           }
         }
-        
+
         processCoords(coords)
       }
     })
-    
+
     // Si encontramos bounds válidos, ajustar la vista
     if (minLng !== Infinity && maxLng !== -Infinity) {
       const bounds = [[minLng, minLat], [maxLng, maxLat]]
       console.log('🎯 Ajustando vista a bounds:', bounds)
-      
+
       mapInstance.fitBounds(bounds, {
         padding: paddingVista(),
         duration: 1000,
@@ -1809,7 +1640,7 @@ const inicializarMapa = (datos) => {
       loading.value = false;
       return;
     }
-    
+
     // Crear el mapa con OpenStreetMap como base
     map = new maplibregl.Map({
       container: 'mapa-principal',
@@ -1817,53 +1648,46 @@ const inicializarMapa = (datos) => {
       center: [-99.1332, 19.4326], // Centro inicial en Ciudad de México
       zoom: 5, // Zoom inicial más cercano
       maxZoom: 19,
-      pitch: 50, // vista inclinada para apreciar el relieve
-      maxPitch: 75,
+      pitch: 0,
+      maxPitch: 70,
       pitchWithRotate: true,
       attributionControl: false,
       cooperativeGestures: false, // Desactivamos para permitir scroll normal con el mouse
       scrollZoom: true, // Habilitamos zoom con rueda del mouse
       dragRotate: true, // clic derecho + arrastrar (o Ctrl + arrastrar) para girar e inclinar
-      fadeDuration: 300   // Transiciones suaves
+      fadeDuration: 120   // Transiciones rápidas y suaves
     });
-    
+
     // Añadir controles de navegación mejorados con zoom visible
     map.addControl(new maplibregl.NavigationControl({
       showCompass: true, // Mostramos la brújula para orientación
       visualizePitch: true, // la brújula muestra la inclinación
       showZoom: true // Asegurarnos que los botones de zoom sean visibles
     }), 'top-right'); // Movemos a la esquina superior derecha para mejor visibilidad
-    
-    // Botón para alternar entre vista inclinada (relieve) y vista plana
-    class Control3D {
+
+    // Botón opcional de relieve (la vista estándar es plana)
+    class ControlRelieve {
       onAdd(m) {
-        this._map = m
         this._c = document.createElement('div')
         this._c.className = 'maplibregl-ctrl maplibregl-ctrl-group'
         const b = document.createElement('button')
         b.type = 'button'
-        b.title = 'Alternar vista 3D / plana'
-        b.setAttribute('aria-label', 'Alternar vista 3D / plana')
-        b.style.cssText = 'font-weight:700;font-size:12px;width:29px;height:29px;'
-        const pintar = () => { b.textContent = m.getPitch() > 5 ? '2D' : '3D' }
-        b.onclick = () => m.easeTo({ pitch: m.getPitch() > 5 ? 0 : 55, bearing: m.getPitch() > 5 ? 0 : m.getBearing(), duration: 600 })
-        m.on('pitchend', pintar); pintar()
+        b.title = 'Relieve del terreno (3D)'
+        b.setAttribute('aria-label', 'Relieve del terreno (3D)')
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin:auto;display:block"><path d="m3 20 6-11 4 7 3-5 5 9z"/></svg>'
+        let on = false
+        b.onclick = () => {
+          on = !on
+          b.style.background = on ? '#d9f5df' : ''
+          const ir = () => activarRelieve(m, on)
+          m.isStyleLoaded() ? ir() : m.once('idle', ir)
+        }
         this._c.appendChild(b)
         return this._c
       }
-      onRemove() { this._c.remove(); this._map = undefined }
+      onRemove() { this._c.remove() }
     }
-    map.addControl(new Control3D(), 'top-right')
-
-    // El terreno 3D solo se activa al acercarse: en la vista de todo el país el fondo marino se deformaría
-    let relieveActivo = false
-    const ajustarRelieve = () => {
-      const z = map.getZoom()
-      if (!relieveActivo && z >= 6.5) { map.setTerrain({ source: 'relieve', exaggeration: 1.3 }); relieveActivo = true }
-      else if (relieveActivo && z < 5.5) { map.setTerrain(null); relieveActivo = false }
-    }
-    map.on('zoom', ajustarRelieve)
-    map.on('load', ajustarRelieve)
+    map.addControl(new ControlRelieve(), 'top-right')
 
     // Añadir mensaje sobre el uso de la rueda del mouse
     const zoomHelpElement = document.createElement('div');
@@ -1875,22 +1699,22 @@ const inicializarMapa = (datos) => {
           <path d="M12 16v-4"></path>
           <path d="M12 8h.01"></path>
         </svg>
-        <span>Rueda: zoom · Clic derecho + arrastrar: inclinar y girar</span>
+        <span>Rueda del ratón: acercar / alejar</span>
       </div>
     `;
     map.getContainer().appendChild(zoomHelpElement);
-    
+
     // Añadir control de atribución en posición menos intrusiva
     map.addControl(new maplibregl.AttributionControl({
       compact: true
     }), 'bottom-right');
-    
+
     // Añadir control de escala
     map.addControl(new maplibregl.ScaleControl({
       maxWidth: 100,
       unit: 'metric'
     }), 'bottom-right');
-    
+
     // Añadir atajos de teclado para zoom
     map.getCanvas().tabIndex = 0; // Hacer que el canvas sea enfocable para eventos de teclado
     map.getCanvas().addEventListener('keydown', (e) => {
@@ -1900,11 +1724,11 @@ const inicializarMapa = (datos) => {
         map.zoomOut(); // Zoom out con tecla -
       }
     });
-    
+
     // Configurar el comportamiento de zoom con la rueda del ratón para hacerlo más suave
     map.scrollZoom.setWheelZoomRate(1/450); // Velocidad de zoom más suave
     map.scrollZoom.setZoomRate(0.75); // Ajustar la intensidad del zoom
-    
+
     // Esperar a que el mapa se cargue
     map.on('load', () => {
       // Añadir fuente de datos para puntos individuales (sin clustering)
@@ -1916,7 +1740,7 @@ const inicializarMapa = (datos) => {
         },
         cluster: false
       });
-      
+
       // Modificar fuente de datos para deshabilitar clústeres completamente
       map.addSource('clusters', {
         type: 'geojson',
@@ -1926,12 +1750,12 @@ const inicializarMapa = (datos) => {
         },
         cluster: false // Desactivamos el clustering para que no aparezcan círculos con números
       });
-      
+
       // Guardar referencia a la fuente para actualizarla después
       puntosSource = map.getSource('puntos');
-      
+
       // Eliminamos las capas de clústeres para que no aparezcan en el mapa
-      
+
       // Añadir capa para los puntos individuales
       map.addLayer({
         id: 'unclustered-point',
@@ -1952,8 +1776,8 @@ const inicializarMapa = (datos) => {
           ],
           // Tamaño un poco más grande pero manteniendo proporción según nivel de zoom
           'circle-radius': [
-            'interpolate', 
-            ['linear'], 
+            'interpolate',
+            ['linear'],
             ['zoom'],
             // A niveles de zoom bajos, puntos más visibles
             3, 3.5,
@@ -1965,12 +1789,46 @@ const inicializarMapa = (datos) => {
           // Borde ligeramente más grueso para mejor definición
           'circle-stroke-width': 1.5,
           'circle-stroke-color': 'white',
-          'circle-opacity': 0.9
+          'circle-opacity': 0,
+          'circle-opacity-transition': { duration: 650, delay: 0 }
         }
       });
-      
+
+      // Aro de resalte al pasar el cursor
+      map.addLayer({
+        id: 'puntos-hover',
+        type: 'circle',
+        source: 'puntos',
+        filter: ['==', ['get', 'uid'], ''],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 9, 8, 13, 14, 17],
+          'circle-color': ['match', ['get', 'tipo_actividad'],
+            'entrada', 'rgb(0, 0, 205)', 'salida', 'rgb(220, 20, 60)', 'campo-hoy', 'rgb(50, 205, 50)',
+            'gabinete-hoy', 'rgb(255, 140, 0)', 'actividades-generales', 'rgb(148, 0, 211)', 'rgb(34, 139, 34)'],
+          'circle-opacity': 0.28,
+          'circle-radius-transition': { duration: 160 }
+        }
+      }, 'unclustered-point');
+
+      // Onda para los puntos nuevos (se anima por código)
+      map.addLayer({
+        id: 'puntos-pulso',
+        type: 'circle',
+        source: 'puntos',
+        filter: ['==', ['get', 'uid'], ''],
+        paint: {
+          'circle-radius': 6,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': ['match', ['get', 'tipo_actividad'],
+            'entrada', 'rgb(0, 0, 205)', 'salida', 'rgb(220, 20, 60)', 'campo-hoy', 'rgb(50, 205, 50)',
+            'gabinete-hoy', 'rgb(255, 140, 0)', 'actividades-generales', 'rgb(148, 0, 211)', 'rgb(34, 139, 34)'],
+          'circle-stroke-opacity': 0
+        }
+      });
+
       // Eliminamos los eventos relacionados con clústeres, ya que no los usamos más
-      
+
       // Usaremos las variables del componente principal para el popup
 
       // Evento al hacer clic en un punto individual
@@ -1978,16 +1836,16 @@ const inicializarMapa = (datos) => {
         console.log('Click en punto individual', e.features[0]);
         const props = e.features[0].properties;
         const coordinates = e.features[0].geometry.coordinates.slice();
-        
+
         // Asegurar que las coordenadas sean válidas
         if (!isNaN(coordinates[0]) && !isNaN(coordinates[1])) {
-          
+
           // PASO 1: Marcar que el zoom será automático
           zoomAutomatico = true;
-          
+
           // PASO 2: Centrar el mapa con zoom moderado
           console.log('🎯 Centrando mapa en coordenadas:', coordinates);
-          
+
           // Centrar el mapa con un pequeño offset hacia abajo usando padding
           // Si hay barra de territorio (admin territorial o usuario con permiso que seleccionó territorio), aumentar el padding superior
           const tieneBarraTerritorio = esAdminTerritorial.value || (puedeVerFiltradorTerritorio.value && territorioSeleccionado.value)
@@ -1997,12 +1855,12 @@ const inicializarMapa = (datos) => {
             zoom: map.getZoom() + 4.0, // Zoom alto
             duration: 800, // Animación suave
             essential: true,
-            curve: 1, 
+            curve: 1,
             speed: 0.8,
             // Padding para crear más espacio arriba y posicionar el punto más abajo
             padding: { top: paddingTop, bottom: 50, left: 50, right: 50 }
           });
-          
+
           // PASO 3: Esperar a que termine la animación del mapa
           const esperarCentrado = new Promise((resolve) => {
             map.once('moveend', () => {
@@ -2011,41 +1869,41 @@ const inicializarMapa = (datos) => {
               resolve();
             });
           });
-          
+
           await esperarCentrado;
           console.log('✅ Mapa centrado correctamente');
-          
+
           // PASO 4: Preparar datos del popup
           // Obtener información del punto
           const usuario = props.nombre || `Usuario ${props.usuario_id}`;
           const correoUsuario = props.correo || '';
           const fechaCompleta = new Date(props.fecha_hora);
-          
+
           // Formatear fecha y hora por separado
           const fechaFormateada = fechaCompleta.toLocaleDateString('es-ES', {
             day: '2-digit',
             month: '2-digit',
             year: 'numeric'
           });
-          
+
           const horaFormateada = fechaCompleta.toLocaleTimeString('es-ES', {
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
             hour12: true
           }).toLowerCase(); // Convertir am/pm a minúsculas
-          
+
           const tipoActividad = props.tipo_actividad_original || props.tipo_actividad || 'registro';
-          
+
           console.log('🔍 Propiedades del registro completo:', props);
           console.log('🔍 Tipo de actividad detectado:', tipoActividad);
           console.log('🎨 Tipo de actividad para mapa:', props.tipo_actividad);
-          
+
           // Obtener la URL de imagen con logging detallado
           console.log('📝 props.tipo_actividad original:', props.tipo_actividad);
           const imagenUrl = obtenerUrlImagen(props);
           console.log('🖼️ URL de imagen obtenida:', imagenUrl);
-          
+
           // PASO 5: Actualizar variables globales del popup
           popupData.value = {
             coordinates: coordinates,
@@ -2067,25 +1925,25 @@ const inicializarMapa = (datos) => {
             estadoConexion: props.estado_conexion || (props.offline ? 'Offline' : 'Online'),
             datosOriginales: props
           };
-          
+
           // PASO 6: Posicionar el popup (después del centrado)
           // Convertir coordenadas geográficas a coordenadas de pantalla (actualizado después del flyTo)
           const point = map.project(coordinates);
-          
+
           // Posicionar el popup para que la flecha apunte exactamente al centro del círculo
           // El popup se centra horizontalmente, y verticalmente se posiciona considerando la flecha
           popupX.value = point.x;
           popupY.value = point.y - 15; // Distancia optimizada para alineación perfecta de la flecha con el centro del punto
           showCustomPopup.value = true;
-          
+
           console.log('✅ Popup mostrado en:', popupX.value, popupY.value);
           console.log('📋 Datos del popup:', popupData.value);
-          
+
           // Evitar que se propague el evento para no cerrar el popup inmediatamente
           e.originalEvent.stopPropagation();
         }
       });
-      
+
       // Cerrar el popup al hacer clic en cualquier lugar del mapa
       map.on('click', (e) => {
         // Verificar si el clic fue directamente en el mapa (y no en un punto)
@@ -2095,16 +1953,28 @@ const inicializarMapa = (datos) => {
           showCustomPopup.value = false;
         }
       });
-      
+
       // Cambiar cursor a puntero al pasar sobre los puntos
       map.on('mouseenter', 'unclustered-point', () => {
         map.getCanvas().style.cursor = 'pointer';
       });
+
+      // Aro de resalte sobre el punto bajo el cursor
+      let uidHover = ''
+      map.on('mousemove', 'unclustered-point', (e) => {
+        const uid = e.features && e.features[0] ? e.features[0].properties.uid : ''
+        if (uid !== uidHover) {
+          uidHover = uid
+          map.setFilter('puntos-hover', ['==', ['get', 'uid'], uid || ''])
+        }
+      });
       
       map.on('mouseleave', 'unclustered-point', () => {
         map.getCanvas().style.cursor = '';
+        uidHover = ''
+        map.setFilter('puntos-hover', ['==', ['get', 'uid'], ''])
       });
-      
+
       // Actualizar la posición del popup cuando el mapa se mueve
       map.on('move', () => {
         // Si el popup está abierto y hay coordenadas, actualizar su posición
@@ -2115,13 +1985,13 @@ const inicializarMapa = (datos) => {
           // console.log('Actualizando posición del popup en move:', popupX.value, popupY.value);
         }
       });
-      
+
       // Variable para controlar si el zoom es automático (del click en punto)
       let zoomAutomatico = false;
-      
+
       // Modificar el evento de click para marcar zoom automático
       const clickOriginal = map.getContainer().querySelector('.maplibregl-canvas');
-      
+
       // Cerrar popup solo en zoom manual (no automático)
       map.on('zoomstart', () => {
         // Solo cerrar si no es zoom automático
@@ -2130,32 +2000,32 @@ const inicializarMapa = (datos) => {
           showCustomPopup.value = false;
         }
       });
-      
+
       // Actualizar puntos en el mapa con los datos más recientes disponibles
       // (pueden haber llegado mientras el mapa aún cargaba su estilo)
       if (datosPendientesMapa && datosPendientesMapa.length > 0) {
         actualizarPuntosMapa(datosPendientesMapa);
       }
-      
+
       // Cargar contornos de estados si el admin es territorial
       cargarContornosEstados(map)
-      
+
       mapInitialized.value = true
       loading.value = false;
     });
-    
+
     // Errores del mapa: un fallo puntual de una tesela no debe tumbar la vista
     map.on('error', (e) => {
       const errorMsg = e && e.error ? (e.error.message || String(e.error)) : 'Error desconocido en el mapa';
       console.warn('Aviso del mapa:', errorMsg);
       loading.value = false;
     });
-    
+
     // Confirmar cuando el mapa está listo
     map.on('styledata', () => {
       console.log('Estilo del mapa cargado correctamente');
     });
-    
+
   } catch (err) {
     console.error('Error al inicializar el mapa:', err);
     const errorMsg = err.message || err.toString() || 'Error desconocido';
@@ -2168,7 +2038,7 @@ const inicializarMapa = (datos) => {
 // Función para actualizar los puntos en el mapa
 const actualizarPuntosMapa = (datos) => {
   if (!map || !puntosSource) return;
-  
+
   try {
     // Reiniciar contadores
     clusterInfo.total = 0;
@@ -2177,19 +2047,19 @@ const actualizarPuntosMapa = (datos) => {
     clusterInfo.campoHoy = 0;
     clusterInfo.gabineteHoy = 0;
     clusterInfo.registrosHoy = 0;
-    
+
     // Convertir datos a formato GeoJSON
     const features = datos.map(punto => {
       // Usar la función determinarTipoActividad para clasificar según horario CDMX
       const infoActividad = determinarTipoActividad(punto);
-      
+
       // Si la actividad devuelve null (registro antiguo), ignorar y pasar al siguiente
       if (!infoActividad) {
         return null;
       }
-      
+
       let tipoActividad = infoActividad.tipo;
-      
+
       // Para el mapa: si el filtro está en "actividades-generales", cambiar campo y gabinete por "actividades-generales"
       let tipoActividadMapa = tipoActividad;
       if (filtroTipo.value === 'actividades-generales') {
@@ -2197,13 +2067,13 @@ const actualizarPuntosMapa = (datos) => {
           tipoActividadMapa = 'actividades-generales';
         }
       }
-      
+
       // Verificar si la actividad es de hoy según el horario CDMX
       const esHoy = esUbicacionReciente(punto.fecha_hora);
-      
+
       // Actualizar contadores para las estadísticas
       clusterInfo.total++;
-      
+
       // Actualizar contadores basados en el tipo de actividad del mapa
       if (tipoActividadMapa === 'entrada') {
         clusterInfo.entradas++;
@@ -2219,11 +2089,12 @@ const actualizarPuntosMapa = (datos) => {
         // Para actividades generales, no incrementamos contadores específicos
         clusterInfo.registrosHoy++;
       }
-      
+
       return {
         type: 'Feature',
         properties: {
           id: punto.id,
+          uid: `${tipoActividad}-${punto.id}`,
           usuario_id: punto.usuario_id,
           nombre: punto.usuario?.nombre_completo || `Usuario ${punto.usuario_id}`,
           correo: punto.usuario?.correo || '',
@@ -2241,17 +2112,32 @@ const actualizarPuntosMapa = (datos) => {
         }
       };
     }).filter(feature => feature !== null); // Filtrar registros antiguos (null)
-    
+
     // Actualizar solo la fuente de datos para puntos (sin clústeres)
     puntosSource.setData({
       type: 'FeatureCollection',
       features: features
     });
-    
+
     totalPuntosEnMapa.value = features.length;
-    
-    // Ajustar mapa para mostrar todos los puntos
-    if (features.length > 0) {
+
+    // Animaciones: fundido en la primera carga y onda en los puntos nuevos de las siguientes
+    const uidsAhora = features.map(f => f.properties.uid)
+    if (primeraCarga) {
+      if (features.length > 0) {
+        primeraCarga = false
+        map.setPaintProperty('unclustered-point', 'circle-opacity', 0.92)
+      }
+    } else {
+      map.setPaintProperty('unclustered-point', 'circle-opacity', 0.92)
+      const nuevos = uidsAhora.filter(u => !uidsVistos.has(u))
+      if (nuevos.length) lanzarOnda(map, nuevos)
+    }
+    uidsVistos = new Set(uidsAhora)
+
+    // Ajustar mapa para mostrar todos los puntos (solo al cargar o cuando cambia el filtro)
+    if (features.length > 0 && ajustarVistaPendiente) {
+      ajustarVistaPendiente = false
       // Crear límites para contener todos los puntos
       const bounds = new maplibregl.LngLatBounds();
       features.forEach(feature => {
@@ -2259,14 +2145,16 @@ const actualizarPuntosMapa = (datos) => {
           bounds.extend(feature.geometry.coordinates);
         }
       });
-      
+
       // Ajustar vista a los límites calculados
       map.fitBounds(bounds, {
         padding: paddingVista(),
-        maxZoom: 15
+        maxZoom: 15,
+        duration: 900,
+        essential: true
       });
     }
-    
+
   } catch (err) {
     console.error('Error al actualizar puntos en el mapa:', err);
   }
@@ -2277,17 +2165,17 @@ const esUbicacionReciente = (fechaStr) => {
   try {
     // Convertir la cadena de fecha a objeto Date
     const fechaObj = new Date(fechaStr);
-    
+
     // Obtener la fecha actual en CDMX
     const fechaCDMX = obtenerFechaCDMX();
-    
+
     // Ajustar la fecha proporcionada al horario CDMX
     const offsetCDMX = -6 * 60; // -6 horas en minutos
     const utcOffset = fechaObj.getTimezoneOffset(); // Offset local en minutos
     const totalOffset = offsetCDMX + utcOffset; // Diferencia entre local y CDMX
-    
+
     const fechaObjCDMX = new Date(fechaObj.getTime() + totalOffset * 60000);
-    
+
     // Verificar si es del mismo día (hoy en CDMX)
     return (
       fechaCDMX.getFullYear() === fechaObjCDMX.getFullYear() &&
@@ -2303,9 +2191,9 @@ const esUbicacionReciente = (fechaStr) => {
 // Función auxiliar para obtener la URL de imagen correcta
 const obtenerUrlImagen = (props) => {
   const API_BASE_URL = 'https://apipwa.sembrandodatos.com';
-  
+
   console.log('🔍 Obteniendo imagen para props:', props);
-  
+
   // Función para construir URL completa
   const construirURL = (path) => {
     if (!path) return null;
@@ -2317,7 +2205,7 @@ const obtenerUrlImagen = (props) => {
     const cleanPath = path.startsWith('/') ? path.slice(1) : path;
     return `${API_BASE_URL}/${cleanPath}`;
   };
-  
+
   // Prioridad 1: Tipo específico de actividad
   if (props.tipo_actividad === 'entrada') {
     if (props.foto_entrada_url) {
@@ -2332,18 +2220,18 @@ const obtenerUrlImagen = (props) => {
       return url;
     }
   }
-  
+
   // Prioridad 2: Campos de imagen generales
   const camposImagen = [
     'foto_url',
-    'imagen_url', 
+    'imagen_url',
     'imagen',
     'photo_url',
     'picture_url',
     'foto',
     'picture'
   ];
-  
+
   for (const campo of camposImagen) {
     if (props[campo]) {
       const url = construirURL(props[campo]);
@@ -2351,18 +2239,18 @@ const obtenerUrlImagen = (props) => {
       return url;
     }
   }
-  
+
   // Prioridad 3: Verificar si hay alguna propiedad que contenga 'foto' o 'imagen'
   for (const [key, value] of Object.entries(props)) {
-    if (value && typeof value === 'string' && 
-        (key.toLowerCase().includes('foto') || key.toLowerCase().includes('imagen') || 
+    if (value && typeof value === 'string' &&
+        (key.toLowerCase().includes('foto') || key.toLowerCase().includes('imagen') ||
          key.toLowerCase().includes('photo') || key.toLowerCase().includes('picture'))) {
       const url = construirURL(value);
       console.log(`✅ Imagen encontrada en campo dinámico '${key}':`, url);
       return url;
     }
   }
-  
+
   console.log('❌ No se encontró imagen en:', Object.keys(props));
   return null;
 }
@@ -2370,15 +2258,15 @@ const obtenerUrlImagen = (props) => {
 // Función para formatear el tipo de actividad para mostrar en el popup
 const formatearTipoActividad = (tipoActividad) => {
   if (!tipoActividad) return 'REGISTRO';
-  
+
   // Limpiar sufijos como -hoy, -antiguo, etc.
   let tipoLimpio = tipoActividad.toLowerCase();
-  
+
   // Remover sufijos comunes
   tipoLimpio = tipoLimpio.replace(/-hoy$/, '');
   tipoLimpio = tipoLimpio.replace(/-antiguo$/, '');
   tipoLimpio = tipoLimpio.replace(/^registro-/, ''); // Para casos como "registro-hoy"
-  
+
   let resultado;
   switch (tipoLimpio) {
     case 'campo':
@@ -2408,20 +2296,20 @@ const formatearTipoActividad = (tipoActividad) => {
     default:
       resultado = tipoLimpio.toUpperCase();
   }
-  
+
   return resultado;
 }
 
 // Función para obtener la clase CSS correcta para el tipo de actividad
 const obtenerClaseTipoActividad = (tipoActividad) => {
   if (!tipoActividad) return 'registro';
-  
+
   // Limpiar sufijos como -hoy, -antiguo, etc.
   let tipoLimpio = tipoActividad.toLowerCase();
   tipoLimpio = tipoLimpio.replace(/-hoy$/, '');
   tipoLimpio = tipoLimpio.replace(/-antiguo$/, '');
   tipoLimpio = tipoLimpio.replace(/^registro-/, '');
-  
+
   switch (tipoLimpio) {
     case 'campo':
       return 'campo';
@@ -2445,12 +2333,12 @@ const obtenerClaseTipoActividad = (tipoActividad) => {
 // Función para generar títulos amigables en los popups
 const generarTituloPopup = (tipoActividad, tipoClase) => {
   console.log('📝 Generando título para:', tipoActividad, 'clase:', tipoClase);
-  
+
   // Priorizar el tipo original (tipoActividad) sobre la clase técnica
   if (tipoActividad) {
     const tipoLower = tipoActividad.toLowerCase();
     console.log('🔍 Procesando tipoActividad:', tipoLower);
-    
+
     switch (tipoLower) {
       case 'entrada':
         console.log('✅ Devolviendo: Entrada');
@@ -2475,7 +2363,7 @@ const generarTituloPopup = (tipoActividad, tipoClase) => {
         return tipoActividad.charAt(0).toUpperCase() + tipoActividad.slice(1);
     }
   }
-  
+
   // Fallback a tipoClase si no hay tipoActividad
   if (tipoClase) {
     console.log('🔍 Procesando tipoClase:', tipoClase);
@@ -2499,7 +2387,7 @@ const generarTituloPopup = (tipoActividad, tipoClase) => {
         return 'Actividad';
     }
   }
-  
+
   console.log('❌ No hay tipo disponible, devolviendo: Actividad');
   return 'Actividad';
 }
@@ -2514,7 +2402,7 @@ const toggleDetallesRegistro = () => {
 const onImageError = (event) => {
   console.log('❌ Error al cargar imagen:', event.target.src);
   console.log('📋 Datos originales del registro:', popupData.value.datosOriginales);
-  
+
   // Intentar con URL alternativa si está disponible
   const props = popupData.value.datosOriginales;
   if (props) {
@@ -2525,7 +2413,7 @@ const onImageError = (event) => {
       return;
     }
   }
-  
+
   // Si no hay alternativa, ocultar imagen y mostrar placeholder
   event.target.style.display = 'none';
   popupData.value.imagenUrl = null;
@@ -2534,7 +2422,7 @@ const onImageError = (event) => {
 // Función para obtener URL de imagen alternativa
 const obtenerImagenAlternativa = (props, urlFallida) => {
   const API_BASE_URL = 'https://apipwa.sembrandodatos.com';
-  
+
   // Lista de campos alternativos para probar
   const camposAlternativos = [
     'foto_url',
@@ -2546,28 +2434,28 @@ const obtenerImagenAlternativa = (props, urlFallida) => {
     'foto_entrada_url',
     'foto_salida_url'
   ];
-  
+
   for (const campo of camposAlternativos) {
     if (props[campo]) {
       let urlAlternativa = props[campo];
-      
+
       // Construir URL completa si es necesario
       if (!urlAlternativa.startsWith('http')) {
         const cleanPath = urlAlternativa.startsWith('/') ? urlAlternativa.slice(1) : urlAlternativa;
         urlAlternativa = `${API_BASE_URL}/${cleanPath}`;
       }
-      
+
       // Si esta URL es diferente a la que falló, intentar con ella
       if (urlAlternativa !== urlFallida) {
         return urlAlternativa;
       }
     }
   }
-  
+
   return null;
 }
 
-// Función para manejar carga exitosa de imagen  
+// Función para manejar carga exitosa de imagen
 const onImageLoad = (event) => {
   console.log('Imagen cargada correctamente:', event.target.src);
 }
@@ -2578,7 +2466,7 @@ const abrirImagenCompleta = () => {
     imagenCompletaUrl.value = popupData.value.imagenUrl;
     mostrarImagenCompleta.value = true;
     console.log('🖼️ Abriendo imagen completa:', imagenCompletaUrl.value);
-    
+
     // Agregar listener para la tecla Escape
     document.addEventListener('keydown', handleEscapeKey);
   }
@@ -2589,7 +2477,7 @@ const cerrarImagenCompleta = () => {
   mostrarImagenCompleta.value = false;
   imagenCompletaUrl.value = '';
   console.log('❌ Cerrando imagen completa');
-  
+
   // Remover listener de la tecla Escape
   document.removeEventListener('keydown', handleEscapeKey);
 }
@@ -2618,36 +2506,37 @@ const aplicarFiltros = () => {
 // Función para aplicar filtros considerando territorio seleccionado
 const aplicarFiltrosConTerritorio = () => {
   if (!map || !puntosSource) return
+  ajustarVistaPendiente = true
 
   try {
-    console.log('🎛️ Aplicando clasificador:', { 
+    console.log('🎛️ Aplicando clasificador:', {
       filtroTipo: filtroTipo.value,
       territorio: territorioSeleccionado.value || 'Todos',
       usuariosEnTerritorio: usuariosTerritorioIds.length
     })
-    
+
     // Empezar con los datos originales (ya son las últimas actividades procesadas)
     let actividadesFiltradas = [...datosMapaOriginales]
-    
+
     // Si hay territorio seleccionado, filtrar por usuarios del territorio
     if (territorioSeleccionado.value && usuariosTerritorioIds.length > 0) {
-      actividadesFiltradas = actividadesFiltradas.filter(punto => 
+      actividadesFiltradas = actividadesFiltradas.filter(punto =>
         usuariosTerritorioIds.includes(punto.usuario_id)
       )
       console.log(`📍 Datos filtrados por territorio: ${actividadesFiltradas.length}`)
     }
-    
+
     // Filtrar por tipo de actividad si está especificado
     let actividadesFinales = actividadesFiltradas
     if (filtroTipo.value) {
       actividadesFinales = actividadesFiltradas.filter(actividad => {
         const tipoActividad = determinarTipoActividad(actividad)
-        
+
         // Si determinarTipoActividad retorna null, filtrar esa actividad
         if (!tipoActividad) {
           return false
         }
-        
+
         switch (filtroTipo.value) {
           case 'entrada':
             return tipoActividad.tipo === 'entrada'
@@ -2667,12 +2556,12 @@ const aplicarFiltrosConTerritorio = () => {
         }
       })
     }
-    
+
     // Actualizar el mapa con los datos filtrados
     actualizarPuntosMapa(actividadesFinales)
-    
+
     console.log(`✅ Clasificador aplicado. Puntos visibles: ${actividadesFinales.length}`)
-    
+
   } catch (error) {
     console.error('❌ Error al aplicar clasificador:', error)
   }
@@ -2685,6 +2574,20 @@ const filtrarRegistros = () => {
 }
 
 // Función para mostrar/ocultar filtros
+// Capas: la leyenda funciona también como filtro rápido (con el conteo del día)
+const capas = computed(() => [
+  { clave: '', nombre: 'Todas', color: '#64748b', cuenta: totalPuntosEnMapa.value },
+  { clave: 'entrada', nombre: 'Entradas', color: 'rgb(0, 0, 205)', cuenta: estadisticasDiaActual.entradasDia },
+  { clave: 'salida', nombre: 'Salidas', color: 'rgb(220, 20, 60)', cuenta: estadisticasDiaActual.salidasDia },
+  { clave: 'campo-hoy', nombre: 'Campo (hoy)', color: 'rgb(50, 205, 50)', cuenta: estadisticasDiaActual.campoHoy },
+  { clave: 'gabinete-hoy', nombre: 'Gabinete (hoy)', color: 'rgb(255, 140, 0)', cuenta: estadisticasDiaActual.gabineteHoy },
+  { clave: 'actividades-generales', nombre: 'Actividades (hoy)', color: 'rgb(148, 0, 211)', cuenta: (Number(estadisticasDiaActual.campoHoy) || 0) + (Number(estadisticasDiaActual.gabineteHoy) || 0) }
+])
+const elegirCapa = (clave) => {
+  filtroTipo.value = filtroTipo.value === clave ? '' : clave
+  aplicarFiltros()
+}
+
 const toggleFiltros = () => {
   mostrarFiltros.value = !mostrarFiltros.value
 }
@@ -2692,7 +2595,7 @@ const toggleFiltros = () => {
 // Recargar mapa y datos
 const recargarMapa = async () => {
   console.log('🔄 Solicitud de recarga del mapa...')
-  
+
   // Si hay un error grave, reiniciar completamente el mapa
   if (error.value && error.value.includes('token')) {
     // Destruir el mapa actual si existe
@@ -2706,25 +2609,25 @@ const recargarMapa = async () => {
         console.error('Error al destruir el mapa:', e);
       }
     }
-    
+
     // Limpiar el error y reiniciar
     error.value = '';
     console.log('Reiniciando el mapa');
-    
+
   }
-  
+
   // Resetear los controles de carga para permitir una recarga inmediata
   cargaEnProceso = false
   ultimaCarga = 0
-  
+
   // Cargar los datos nuevamente
   await cargarDatos();
-  
+
   // También recargar el total de usuarios
   await cargarTotalUsuarios().catch(err => {
     console.error('⚠️ Error al recargar total de usuarios (no crítico):', err)
   });
-  
+
   console.log('✅ Recarga del mapa completada')
 }
 
@@ -2738,10 +2641,10 @@ const logout = () => {
 // Ciclo de vida del componente
 onMounted(async () => {
   console.log('🚀 VisorMap iniciando...')
-  
+
   // Obtener información del territorio del admin territorial
   obtenerInfoTerritorio()
-  
+
   // Iniciar la creación del mapa (teselas de OpenStreetMap) YA, en paralelo con
   // la carga de datos — antes se esperaba a que registros/asistencias/usuarios
   // llegaran del backend para siquiera empezar a crear el mapa, sumando esa
@@ -2763,21 +2666,21 @@ onMounted(async () => {
 
   // Cargar datos (arranca en paralelo con la creación del mapa de arriba)
   await cargarDatos();
-  
+
   // Escuchar cambios de conexión
   const handleOnline = () => {
     console.log('🌐 Conexión restablecida')
     isOnline.value = true;
   };
-  
+
   const handleOffline = () => {
     console.log('🚫 Conexión perdida')
     isOnline.value = false;
   };
-  
+
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
-  
+
   console.log('✅ VisorMap inicializado completamente')
 });
 
@@ -2788,7 +2691,7 @@ onUnmounted(() => {
     map.remove();
     map = null;
   }
-  
+
   // Limpiar listeners
   window.removeEventListener('online', () => {});
   window.removeEventListener('offline', () => {});
@@ -3561,7 +3464,7 @@ watch(filtroTipo, () => {
   background: linear-gradient(135deg, #4CAF50 0%, #45a049 50%, #2E7D32 100%);
   color: white;
   padding: clamp(0.3rem, 0.8vw, 0.5rem);
-  box-shadow: 
+  box-shadow:
     0 4px 16px rgba(76, 175, 80, 0.15);
   position: sticky;
   top: 0;
@@ -3618,7 +3521,7 @@ watch(filtroTipo, () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 
+  box-shadow:
     inset 0 -1px 0 rgba(0, 0, 0, 0.1);
   position: relative;
   overflow: hidden;
@@ -3680,7 +3583,7 @@ watch(filtroTipo, () => {
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 
+  box-shadow:
     0 2px 8px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
   min-height: clamp(20px, 3vw, 26px);
@@ -3690,7 +3593,7 @@ watch(filtroTipo, () => {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.3);
   transform: translateY(-1px);
-  box-shadow: 
+  box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -3712,7 +3615,7 @@ watch(filtroTipo, () => {
 
 .online .status-indicator {
   background-color: #34d399;
-  box-shadow: 
+  box-shadow:
     0 0 8px rgba(52, 211, 153, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
   animation: pulseOnline 2s ease-in-out infinite;
@@ -3720,33 +3623,33 @@ watch(filtroTipo, () => {
 
 .offline .status-indicator {
   background-color: #f87171;
-  box-shadow: 
+  box-shadow:
     0 0 8px rgba(248, 113, 113, 0.6),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
   animation: pulseOffline 1.5s ease-in-out infinite;
 }
 
 @keyframes pulseOnline {
-  0%, 100% { 
-    box-shadow: 
+  0%, 100% {
+    box-shadow:
       0 0 8px rgba(52, 211, 153, 0.6),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
   }
-  50% { 
-    box-shadow: 
+  50% {
+    box-shadow:
       0 0 15px rgba(52, 211, 153, 0.8),
       inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
 }
 
 @keyframes pulseOffline {
-  0%, 100% { 
-    box-shadow: 
+  0%, 100% {
+    box-shadow:
       0 0 8px rgba(248, 113, 113, 0.6),
       inset 0 1px 0 rgba(255, 255, 255, 0.3);
   }
-  50% { 
-    box-shadow: 
+  50% {
+    box-shadow:
       0 0 12px rgba(248, 113, 113, 0.8),
       inset 0 1px 0 rgba(255, 255, 255, 0.4);
   }
@@ -3754,8 +3657,8 @@ watch(filtroTipo, () => {
 
 /* Contador LCD con vidrio líquido */
 .lcd-counter {
-  background: linear-gradient(135deg, 
-    rgba(0, 0, 0, 0.25) 0%, 
+  background: linear-gradient(135deg,
+    rgba(0, 0, 0, 0.25) 0%,
     rgba(0, 0, 0, 0.35) 50%,
     rgba(0, 0, 0, 0.3) 100%);
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -3764,7 +3667,7 @@ watch(filtroTipo, () => {
   backdrop-filter: blur(15px) saturate(120%);
   -webkit-backdrop-filter: blur(15px) saturate(120%);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 
+  box-shadow:
     inset 0 1px 3px rgba(0, 0, 0, 0.4),
     0 2px 8px rgba(0, 0, 0, 0.1),
     0 1px 0 rgba(255, 255, 255, 0.1);
@@ -3772,12 +3675,12 @@ watch(filtroTipo, () => {
 }
 
 .lcd-counter:hover {
-  background: linear-gradient(135deg, 
-    rgba(0, 0, 0, 0.3) 0%, 
+  background: linear-gradient(135deg,
+    rgba(0, 0, 0, 0.3) 0%,
     rgba(0, 0, 0, 0.4) 50%,
     rgba(0, 0, 0, 0.35) 100%);
   transform: translateY(-1px);
-  box-shadow: 
+  box-shadow:
     inset 0 1px 3px rgba(0, 0, 0, 0.5),
     0 4px 12px rgba(0, 0, 0, 0.15),
     0 1px 0 rgba(255, 255, 255, 0.15);
@@ -3805,7 +3708,7 @@ watch(filtroTipo, () => {
   font-weight: 700;
   color: #34d399;
   letter-spacing: 0.05em;
-  text-shadow: 
+  text-shadow:
     0 0 10px rgba(52, 211, 153, 0.8),
     0 0 20px rgba(52, 211, 153, 0.4);
   animation: digitalGlow 3s ease-in-out infinite alternate;
@@ -3813,12 +3716,12 @@ watch(filtroTipo, () => {
 
 @keyframes digitalGlow {
   0% {
-    text-shadow: 
+    text-shadow:
       0 0 10px rgba(52, 211, 153, 0.8),
       0 0 20px rgba(52, 211, 153, 0.4);
   }
   100% {
-    text-shadow: 
+    text-shadow:
       0 0 15px rgba(52, 211, 153, 1),
       0 0 30px rgba(52, 211, 153, 0.6),
       0 0 40px rgba(52, 211, 153, 0.2);
@@ -3841,7 +3744,7 @@ watch(filtroTipo, () => {
   gap: clamp(4px, 0.8vw, 6px);
   cursor: pointer;
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 
+  box-shadow:
     inset 0 -1px 0 rgba(0, 0, 0, 0.1);
   font-family: 'Inter', sans-serif;
   white-space: nowrap;
@@ -3867,7 +3770,7 @@ watch(filtroTipo, () => {
 
 .refresh-btn-icon:hover {
   transform: translateY(-2px);
-  box-shadow: 
+  box-shadow:
     inset 0 -1px 0 rgba(0, 0, 0, 0.15);
   border-color: rgba(255, 255, 255, 0.4);
 }
@@ -3976,11 +3879,11 @@ watch(filtroTipo, () => {
   font-size: 14px !important;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(90deg, 
-    #166534 0%, 
-    #166534 40%, 
-    #22c55e 50%, 
-    #166534 60%, 
+  background: linear-gradient(90deg,
+    #166534 0%,
+    #166534 40%,
+    #22c55e 50%,
+    #166534 60%,
     #166534 100%);
   background-size: 200% 100%;
   background-clip: text;
@@ -4006,8 +3909,8 @@ watch(filtroTipo, () => {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  background: linear-gradient(135deg, 
-    rgba(46, 204, 113, 0.8) 0%, 
+  background: linear-gradient(135deg,
+    rgba(46, 204, 113, 0.8) 0%,
     rgba(39, 174, 96, 0.9) 50%,
     rgba(46, 204, 113, 0.8) 100%);
   backdrop-filter: blur(20px);
@@ -4022,7 +3925,7 @@ watch(filtroTipo, () => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
-  box-shadow: 
+  box-shadow:
     0 4px 15px rgba(46, 204, 113, 0.2),
     0 2px 8px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.3);
@@ -4036,20 +3939,20 @@ watch(filtroTipo, () => {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, 
-    transparent, 
-    rgba(255, 255, 255, 0.4), 
+  background: linear-gradient(90deg,
+    transparent,
+    rgba(255, 255, 255, 0.4),
     transparent);
   transition: left 0.6s ease;
 }
 
 .btn-refresh:hover {
-  background: linear-gradient(135deg, 
-    rgba(39, 174, 96, 0.9) 0%, 
+  background: linear-gradient(135deg,
+    rgba(39, 174, 96, 0.9) 0%,
     rgba(46, 204, 113, 1) 50%,
     rgba(39, 174, 96, 0.9) 100%);
   transform: translateY(-1px) scale(1.02);
-  box-shadow: 
+  box-shadow:
     0 6px 20px rgba(46, 204, 113, 0.3),
     0 4px 12px rgba(0, 0, 0, 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.4);
@@ -4062,7 +3965,7 @@ watch(filtroTipo, () => {
 
 .btn-refresh:active {
   transform: translateY(0) scale(0.98);
-  box-shadow: 
+  box-shadow:
     0 2px 8px rgba(46, 204, 113, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -4071,8 +3974,8 @@ watch(filtroTipo, () => {
   opacity: 0.4;
   cursor: not-allowed;
   transform: none;
-  background: linear-gradient(135deg, 
-    rgba(156, 163, 175, 0.6) 0%, 
+  background: linear-gradient(135deg,
+    rgba(156, 163, 175, 0.6) 0%,
     rgba(107, 114, 128, 0.7) 100%);
   backdrop-filter: blur(10px);
 }
@@ -4277,7 +4180,7 @@ watch(filtroTipo, () => {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 12px;
-  box-shadow: 
+  box-shadow:
     0 4px 15px rgba(0, 0, 0, 0.1),
     0 2px 8px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -4287,7 +4190,7 @@ watch(filtroTipo, () => {
 .leyenda-container:hover {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 
+  box-shadow:
     0 6px 20px rgba(0, 0, 0, 0.15),
     0 3px 12px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
@@ -4344,9 +4247,9 @@ watch(filtroTipo, () => {
   padding: 6px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   position: relative;
-  background: linear-gradient(90deg, 
-    rgba(128, 128, 128, 0.15) 0%, 
-    rgba(128, 128, 128, 0.25) 50%, 
+  background: linear-gradient(90deg,
+    rgba(128, 128, 128, 0.15) 0%,
+    rgba(128, 128, 128, 0.25) 50%,
     rgba(128, 128, 128, 0.15) 100%
   );
   border-radius: 4px;
@@ -4431,7 +4334,7 @@ watch(filtroTipo, () => {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1.5px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 
+  box-shadow:
     0 4px 16px rgba(0, 0, 0, 0.15),
     inset 0 1px 2px rgba(255, 255, 255, 0.5),
     inset 0 -1px 2px rgba(0, 0, 0, 0.1);
@@ -4674,7 +4577,7 @@ watch(filtroTipo, () => {
   border: 1px solid rgba(22, 163, 74, 0.3);
 }
 
-.custom-popup.popup-entrada, 
+.custom-popup.popup-entrada,
 .custom-popup.popup-salida,
 .custom-popup.popup-campo-hoy,
 .custom-popup.popup-gabinete-hoy {
@@ -5461,17 +5364,17 @@ watch(filtroTipo, () => {
     min-width: 200px;
     padding: 12px;
   }
-  
+
   .apple-stats-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .apple-stat-item {
     flex-direction: row;
     justify-content: space-between;
     padding: 8px 12px;
   }
-  
+
   .apple-stat-icon {
     margin-bottom: 0;
     margin-right: 10px;
@@ -5484,65 +5387,65 @@ watch(filtroTipo, () => {
     width: 100%;
     padding: 4px;
   }
-  
+
   .apple-sticky-wrapper {
     margin-bottom: 0;
   }
-  
+
   .apple-page-header {
     padding: 10px 16px;
     border-radius: 14px;
   }
-  
+
   .apple-page-title {
     font-size: 14px;
     letter-spacing: 1px;
   }
-  
+
   .apple-page-subtitle {
     font-size: 10px;
   }
-  
+
   .apple-refresh-button {
     width: 30px;
     height: 30px;
   }
-  
+
   .apple-refresh-button svg {
     width: 14px;
     height: 14px;
   }
-  
+
   .page-content {
     flex-direction: column;
     gap: 6px;
   }
-  
+
   .apple-control-panel {
     width: 100%;
     min-width: unset;
     max-height: 250px;
     border-radius: 14px;
   }
-  
+
   .apple-panel-section {
     padding: 10px;
     border-radius: 10px;
   }
-  
+
   .apple-mapa-wrapper {
     border-radius: 14px;
     flex: 1;
     min-height: 300px;
   }
-  
+
   .apple-territorio-header {
     padding: 10px 12px;
     flex-direction: column;
     gap: 8px;
     align-items: flex-start;
   }
-  
+
   .apple-territorio-badge {
     align-self: flex-end;
   }
@@ -5552,90 +5455,90 @@ watch(filtroTipo, () => {
   .main-content {
     padding: 3px;
   }
-  
+
   .apple-page-header {
     padding: 8px 12px;
     border-radius: 12px;
   }
-  
+
   .apple-title-group {
     gap: 6px;
   }
-  
+
   .apple-icon-mini {
     width: 18px;
     height: 18px;
   }
-  
+
   .apple-icon-mini svg {
     width: 14px;
     height: 14px;
   }
-  
+
   .apple-page-title {
     font-size: 12px;
     letter-spacing: 0.5px;
   }
-  
+
   .apple-page-subtitle {
     font-size: 9px;
   }
-  
+
   .apple-control-panel {
     max-height: 200px;
     padding: 10px;
     gap: 8px;
   }
-  
+
   .apple-panel-header {
     padding-bottom: 8px;
   }
-  
+
   .apple-panel-icon {
     width: 26px;
     height: 26px;
   }
-  
+
   .apple-panel-title {
     font-size: 13px;
   }
-  
+
   .apple-section-icon {
     width: 24px;
     height: 24px;
   }
-  
+
   .apple-section-icon svg {
     width: 12px;
     height: 12px;
   }
-  
+
   .apple-section-header h4 {
     font-size: 11px;
   }
-  
+
   .apple-stat-value {
     font-size: 16px;
   }
-  
+
   .apple-stat-label {
     font-size: 8px;
   }
-  
+
   .apple-select {
     padding: 8px 10px;
     font-size: 11px;
   }
-  
+
   .apple-legend-item,
   .apple-help-item {
     font-size: 10px;
   }
-  
+
   .apple-territorio-nombre {
     font-size: 12px;
   }
-  
+
   .apple-territorio-estados {
     font-size: 10px;
   }
@@ -5649,39 +5552,39 @@ watch(filtroTipo, () => {
     gap: 8px;
     border-radius: 8px 8px 0 0;
   }
-  
+
   .territorio-header-content {
     width: 100%;
     justify-content: flex-start;
     gap: 10px;
   }
-  
+
   .territorio-icon {
     width: 32px;
     height: 32px;
   }
-  
+
   .territorio-icon svg {
     width: 16px;
     height: 16px;
   }
-  
+
   .territorio-nombre {
     font-size: 0.95rem;
   }
-  
+
   .territorio-estados {
     font-size: 0.7rem;
     flex-direction: column;
     align-items: flex-start;
     gap: 3px;
   }
-  
+
   .estados-lista {
     padding: 2px 8px;
     font-size: 0.65rem;
   }
-  
+
   .territorio-badge {
     align-self: flex-end;
     font-size: 0.6rem;
@@ -5693,25 +5596,25 @@ watch(filtroTipo, () => {
   .territorio-header {
     padding: 6px 10px;
   }
-  
+
   .territorio-icon {
     width: 28px;
     height: 28px;
   }
-  
+
   .territorio-icon svg {
     width: 14px;
     height: 14px;
   }
-  
+
   .territorio-nombre {
     font-size: 0.85rem;
   }
-  
+
   .territorio-estados {
     font-size: 0.65rem;
   }
-  
+
   .estados-label {
     display: none;
   }
@@ -5723,15 +5626,15 @@ watch(filtroTipo, () => {
     max-width: 95vw;
     max-height: 95vh;
   }
-  
+
   .image-modal-img {
     max-height: 60vh;
   }
-  
+
   .image-modal-info {
     padding: 15px;
   }
-  
+
   .image-info-row {
     font-size: 13px;
   }
@@ -5744,33 +5647,33 @@ watch(filtroTipo, () => {
     max-width: 320px;
     min-width: 220px;
   }
-  
+
   .custom-popup:has(.popup-expanded-content) {
     max-width: 350px;
     min-width: 300px;
   }
-  
+
   .popup-correo-texto {
     font-size: 9px;
     max-width: 180px;
   }
-  
+
   .popup-usuario {
     font-size: 13px;
   }
-  
+
   .popup-coordenadas {
     font-size: 10px;
   }
-  
+
   .popup-image-container {
     min-height: 100px;
   }
-  
+
   .popup-image {
     max-height: 150px;
   }
-  
+
   .popup-description-content {
     font-size: 11px;
     padding: 8px 10px;
@@ -5783,53 +5686,53 @@ watch(filtroTipo, () => {
     max-width: 300px;
     min-width: 200px;
   }
-  
+
   .custom-popup:has(.popup-expanded-content) {
     max-width: 320px;
     min-width: 280px;
   }
-  
+
   .popup-header {
     padding: 10px 12px;
   }
-  
+
   .popup-body {
     padding: 10px 12px;
   }
-  
+
   .popup-correo-texto {
     font-size: 8px;
     max-width: 160px;
   }
-  
+
   .popup-usuario {
     font-size: 12px;
   }
-  
+
   .popup-coordenadas {
     font-size: 9px;
   }
-  
+
   .popup-fecha, .popup-hora {
     font-size: 11px;
   }
-  
+
   .popup-image-container {
     min-height: 80px;
   }
-  
+
   .popup-image {
     max-height: 120px;
   }
-  
+
   .popup-detail-label {
     font-size: 9px;
   }
-  
+
   .popup-detail-value {
     font-size: 11px;
   }
-  
+
   .popup-description-content {
     font-size: 10px;
     padding: 6px 8px;
@@ -6097,15 +6000,15 @@ watch(filtroTipo, () => {
     margin-left: 200px;
     width: calc(100vw - 200px);
   }
-  
+
   .lcd-counter {
     display: flex; /* Mantener visible en tablets */
   }
-  
+
   .header-content {
     gap: clamp(0.2rem, 0.6vw, 0.4rem);
   }
-  
+
   .header-actions {
     gap: clamp(5px, 0.6vw, 10px);
   }
@@ -6130,36 +6033,36 @@ watch(filtroTipo, () => {
     margin-left: 240px;
     width: calc(100vw - 240px);
   }
-  
+
   .page-header {
     padding: clamp(0.25rem, 0.6vw, 0.4rem);
   }
-  
+
   .header-content {
     flex-direction: row; /* Mantener horizontal */
     align-items: center;
     gap: clamp(0.2rem, 0.5vw, 0.3rem);
     justify-content: space-between;
   }
-  
+
   .header-main {
     min-width: 100px;
     gap: clamp(0.2rem, 0.6vw, 0.4rem);
   }
-  
+
   .header-actions {
     gap: clamp(4px, 0.5vw, 8px);
   }
-  
+
   .lcd-counter {
     display: none; /* Ocultar en móviles para ahorrar espacio */
   }
-  
+
   .connection-status {
     padding: 2px 6px;
     font-size: clamp(8px, 0.7vw, 10px);
   }
-  
+
   .connection-status span {
     display: none; /* Solo mostrar indicador en móviles */
   }
@@ -6170,42 +6073,42 @@ watch(filtroTipo, () => {
     margin-left: 200px;
     width: calc(100vw - 200px);
   }
-  
+
   .page-header {
     padding: clamp(0.2rem, 0.4vw, 0.3rem);
   }
-  
+
   .header-content {
     padding: 0 8px;
   }
-  
+
   .header-main {
     min-width: 80px;
   }
-  
+
   .header-title {
     font-size: clamp(10px, 2.5vw, 14px);
   }
-  
+
   .header-subtitle {
     font-size: clamp(7px, 1.8vw, 10px);
   }
-  
+
   .header-icon {
     width: clamp(20px, 4vw, 26px);
     height: clamp(20px, 4vw, 26px);
   }
-  
+
   .header-icon svg {
     width: clamp(10px, 2.5vw, 14px);
     height: clamp(10px, 2.5vw, 14px);
   }
-  
+
   .refresh-btn-icon {
     width: clamp(24px, 5vw, 30px);
     height: clamp(24px, 5vw, 30px);
   }
-  
+
   .refresh-icon {
     width: clamp(12px, 2.5vw, 14px);
     height: clamp(12px, 2.5vw, 14px);
@@ -6307,29 +6210,6 @@ watch(filtroTipo, () => {
 .apple-panel-toggle:hover { background: rgba(255, 255, 255, 0.32); }
 .apple-panel-toggle svg { width: 20px; height: 20px; }
 
-/* Panel de controles flotante (cristal) */
-.visor-map-container .apple-control-panel {
-  position: fixed !important;
-  top: 84px;
-  left: calc(var(--sb-w, 272px) + 16px);
-  bottom: 16px;
-  width: 290px;
-  min-width: 0;
-  max-height: none !important;
-  z-index: 30;
-  background: rgba(255, 255, 255, 0.74) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.2);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.visor-map-container.panel-oculto .apple-control-panel {
-  transform: translateX(calc(-100% - 40px));
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* Etiqueta del territorio sobre el mapa */
 .visor-map-container .apple-territorio-header {
   position: absolute;
@@ -6354,6 +6234,97 @@ watch(filtroTipo, () => {
   .visor-map-container .apple-control-panel { width: calc(100vw - var(--sb-w, 84px) - 32px); }
   .visor-map-container .apple-territorio-header { top: auto; bottom: 36px; right: 12px; }
 }
+
+/* ---------- Encabezado: mismo verde profundo de la barra lateral ---------- */
+.visor-map-container .apple-page-header {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(120, 220, 140, 0.28), transparent 60%),
+    linear-gradient(135deg, #1d6a2b 0%, #14501f 55%, #0e3a17 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 12px 30px rgba(10, 45, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ============================================================
+   PANEL DE CONTROLES (estilo Apple): cristal, tarjetas y capas interactivas
+   ============================================================ */
+.vp-panel {
+  position: fixed;
+  top: 84px;
+  left: calc(var(--sb-w, 272px) + 16px);
+  bottom: 16px;
+  width: clamp(264px, 23vw, 320px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  overflow: hidden;
+  background: rgba(247, 249, 247, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  color: #1c2a1f;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.visor-map-container.panel-oculto .vp-panel { transform: translateX(calc(-100% - 40px)); opacity: 0; pointer-events: none; }
+.vp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 10px; }
+.vp-head h3 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+.vp-head p { margin: 2px 0 0; font-size: 12px; color: #6b7a6f; }
+.vp-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #17653a; background: rgba(34, 197, 94, 0.14); white-space: nowrap; }
+.vp-live i { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); animation: vpLatido 2.2s ease-out infinite; }
+.vp-live.off { color: #a12626; background: rgba(239, 68, 68, 0.14); }
+.vp-live.off i { background: #ef4444; animation: none; }
+@keyframes vpLatido { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); } 70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+.vp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.18) transparent; }
+.vp-resumen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vp-kpi { padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.vp-kpi b { display: block; font-size: 26px; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; color: #14501f; }
+.vp-kpi small { display: block; margin-top: 3px; font-size: 11px; color: #6b7a6f; line-height: 1.25; }
+.vp-num { font-variant-numeric: tabular-nums; animation: vpNum 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); font-style: normal; }
+@keyframes vpNum { from { transform: translateY(6px) scale(0.92); opacity: 0.2; } to { transform: none; opacity: 1; } }
+.vp-card { padding: 12px; border-radius: 20px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.vp-card-title { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #6b7a6f; }
+.vp-link { border: 0; background: none; padding: 0; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #1d7a34; cursor: pointer; }
+.vp-label { display: block; margin: 0 4px 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #6b7a6f; }
+.vp-select { position: relative; }
+.vp-select select { width: 100%; appearance: none; -webkit-appearance: none; border: 1px solid rgba(0, 0, 0, 0.08); background: #f3f6f3; border-radius: 12px; padding: 10px 34px 10px 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: #1c2a1f; cursor: pointer; transition: box-shadow 0.2s, border-color 0.2s; }
+.vp-select select:focus { outline: none; border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); }
+.vp-select svg { position: absolute; right: 12px; top: 50%; width: 15px; height: 15px; margin-top: -7px; pointer-events: none; color: #6b7a6f; }
+.vp-capas { display: flex; flex-direction: column; gap: 3px; }
+.vp-capa { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 13px; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: #1c2a1f; text-align: left; cursor: pointer; transition: background 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease; }
+.vp-capa:hover { background: rgba(0, 0, 0, 0.045); }
+.vp-capa:active { transform: scale(0.985); }
+.vp-capa.activa { background: color-mix(in srgb, var(--c) 14%, white); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, white); }
+.vp-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); transition: transform 0.2s ease; }
+.vp-capa.activa .vp-dot { transform: scale(1.18); }
+.vp-capa-nombre { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vp-capa em { font-size: 12.5px; font-weight: 700; color: #5b6b5f; }
+.vp-error { padding: 10px 12px; border-radius: 14px; background: rgba(239, 68, 68, 0.12); color: #a12626; font-size: 12px; }
+.vp-error p { margin: 0 0 6px; }
+.vp-error button { border: 0; border-radius: 999px; padding: 5px 12px; background: #ef4444; color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
+.vp-tip { margin: 0 4px; font-size: 11px; line-height: 1.4; color: #7a877d; text-align: center; }
+
+/* Pantallas bajas: más compacto */
+@media (max-height: 700px) {
+  .vp-head { padding: 12px 16px 6px; }
+  .vp-head p { display: none; }
+  .vp-kpi { padding: 8px 12px; }
+  .vp-kpi b { font-size: 22px; }
+  .vp-capa { padding: 6px 10px; }
+  .vp-tip { display: none; }
+}
+/* Pantallas angostas: el panel pasa a ser una hoja inferior */
+@media (max-width: 760px) {
+  .vp-panel { top: auto; left: calc(var(--sb-w, 84px) + 12px); right: 12px; bottom: 12px; width: auto; max-height: 55vh; }
+  .visor-map-container.panel-oculto .vp-panel { transform: translateY(calc(100% + 40px)); }
+}
+
+/* Ventana de detalle del punto: aparece con una animación corta */
+.custom-popup { animation: vpPopup 0.22s cubic-bezier(0.34, 1.4, 0.64, 1); transform-origin: 50% 100%; }
+@keyframes vpPopup { from { opacity: 0; transform: translateY(8px) scale(0.94); } to { opacity: 1; transform: none; } }
 </style>
 
 <style>
