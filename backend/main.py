@@ -5995,24 +5995,23 @@ async def debug_tiempo_actual():
 # usuarios (dos veces) + un GET por cada persona, solo para usar lo de hoy.
 # ---------------------------------------------------------------------------
 _VISOR_CANDIDATOS_SQL = """
-    WITH hoy AS (SELECT date_trunc('day', now() AT TIME ZONE 'America/Mexico_City') AS d0),
-    cand AS (
+    WITH cand AS (
         SELECT 'registro'::text AS origen, r.id, r.usuario_id, r.tipo_actividad::text AS tipo, r.fecha_hora AS ts,
                r.latitud::float8 AS lat, r.longitud::float8 AS lng, r.foto_url::text AS foto, r.descripcion::text AS descr
-        FROM registros r, hoy
-        WHERE r.fecha_hora >= hoy.d0 AND r.fecha_hora < hoy.d0 + interval '1 day'
+        FROM registros r
+        WHERE r.fecha_hora >= %(d0)s AND r.fecha_hora < %(d1)s
         UNION ALL
         SELECT 'entrada', a.id, a.usuario_id, 'entrada', a.hora_entrada,
                a.latitud_entrada::float8, a.longitud_entrada::float8, a.foto_entrada_url::text,
                COALESCE(a.descripcion_entrada, 'Entrada registrada')
-        FROM asistencias a, hoy
-        WHERE a.hora_entrada >= hoy.d0 AND a.hora_entrada < hoy.d0 + interval '1 day'
+        FROM asistencias a
+        WHERE a.fecha >= %(f0)s AND a.hora_entrada >= %(d0)s AND a.hora_entrada < %(d1)s
         UNION ALL
         SELECT 'salida', a.id, a.usuario_id, 'salida', a.hora_salida,
                a.latitud_salida::float8, a.longitud_salida::float8, a.foto_salida_url::text,
                COALESCE(a.descripcion_salida, 'Salida registrada')
-        FROM asistencias a, hoy
-        WHERE a.hora_salida >= hoy.d0 AND a.hora_salida < hoy.d0 + interval '1 day'
+        FROM asistencias a
+        WHERE a.fecha >= %(f0)s AND a.hora_salida >= %(d0)s AND a.hora_salida < %(d1)s
     ),
     valido AS (
         SELECT * FROM cand
@@ -6025,8 +6024,13 @@ _VISOR_CANDIDATOS_SQL = """
 def visor_ubicaciones(territorio: str = None):
     """Última actividad de HOY (hora CDMX) por persona, con su nombre/territorio, más conteos de usuarios."""
     try:
-        filtro = " AND u.territorio = %s" if territorio else ""
-        pr = (territorio,) if territorio else None
+        # Día de hoy en CDMX (UTC-6 fijo, igual que el resto del sistema)
+        d0 = (datetime.utcnow() - _dt.timedelta(hours=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+        pr = {"d0": d0, "d1": d0 + _dt.timedelta(days=1), "f0": (d0 - _dt.timedelta(days=1)).date()}
+        filtro = ""
+        if territorio:
+            filtro = " AND u.territorio = %(terr)s"
+            pr["terr"] = territorio
 
         filas = ejecutar_consulta_segura(
             _VISOR_CANDIDATOS_SQL + """
@@ -6047,7 +6051,7 @@ def visor_ubicaciones(territorio: str = None):
 
         por_terr = ejecutar_consulta_segura(
             "SELECT COALESCE(territorio, ''), COUNT(*) FROM usuarios"
-            + (" WHERE territorio = %s" if territorio else "") + " GROUP BY 1", pr, fetch_type='all') or []
+            + (" WHERE territorio = %(terr)s" if territorio else "") + " GROUP BY 1", pr, fetch_type='all') or []
 
         puntos = []
         for f in filas:
