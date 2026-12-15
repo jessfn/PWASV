@@ -962,14 +962,12 @@ const onLeave = (el) => {
   background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 70%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), inset 0 -8px 14px rgba(0, 60, 20, 0.18), 0 8px 18px rgba(0, 0, 0, 0.22);
 }
-.plantbox::before, .plantbox::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-.plantbox::before { inset: -9px; border: 1px solid rgba(255, 255, 255, 0.16); }
-.plantbox::after { inset: -19px; border: 1px solid rgba(255, 255, 255, 0.07); }
 .plant { width: 56px; height: 56px; }
 .bt { text-align: center; }
-.bt b { font-size: 22px; }
-.bt b span { font-size: 10px; letter-spacing: 0.26em; margin-bottom: 4px; color: #c8f7d6; -webkit-text-fill-color: #c8f7d6; }
-.sv-pill { margin-top: 10px; padding: 4px 12px 4px 8px; }
+.bt b { font-size: 17.5px; }
+.bt b span { font-size: 8.5px; letter-spacing: 0.24em; margin-bottom: 4px; color: #c8f7d6; -webkit-text-fill-color: #c8f7d6; }
+.sv-pill { margin-top: 9px; padding: 3px 10px 3px 7px; font-size: 10px; }
+.sv-pill svg { width: 11px; height: 11px; }
 
 /* Menú reducido: solo la insignia, sin recuadro */
 .rail .sb-brand {
@@ -982,7 +980,7 @@ const onLeave = (el) => {
   backdrop-filter: none;
   overflow: visible;
 }
-.rail .sb-brand::before, .rail .sb-brand::after, .rail .plantbox::before, .rail .plantbox::after { display: none; }
+.rail .sb-brand::before, .rail .sb-brand::after { display: none; }
 .rail .plantbox { width: 54px; height: 54px; margin: 0; }
 .rail .plant { width: 44px; height: 44px; }
 
@@ -991,12 +989,10 @@ const onLeave = (el) => {
   .sb-inner { padding-top: 12px; }
   .sb-brand { padding: 12px 12px 12px; margin-bottom: 8px; }
   .plantbox { width: 54px; height: 54px; margin-bottom: 7px; }
-  .plantbox::before { inset: -7px; }
-  .plantbox::after { inset: -14px; }
   .plant { width: 44px; height: 44px; }
-  .bt b { font-size: 19px; }
-  .bt b span { font-size: 9px; margin-bottom: 3px; }
-  .sv-pill { margin-top: 7px; padding: 3px 10px 3px 7px; font-size: 11px; }
+  .bt b { font-size: 15.5px; }
+  .bt b span { font-size: 8px; margin-bottom: 2px; }
+  .sv-pill { margin-top: 6px; padding: 2px 9px 2px 6px; font-size: 9.5px; }
   .rail .sb-brand { padding: 0; margin: 2px 0 8px; }
   .rail .plantbox { width: 46px; height: 46px; margin: 0; }
   .rail .plant { width: 38px; height: 38px; }
