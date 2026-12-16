@@ -1699,72 +1699,51 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
         if not verificar_conexion_db():
             raise HTTPException(status_code=503, detail="Servicio de base de datos no disponible")
         
-        # Construir consulta optimizada con JOIN si hay filtro territorial
-        if territorio:
-            base_query = """
-                SELECT r.id, r.usuario_id, r.latitud, r.longitud, r.descripcion, r.foto_url, r.fecha_hora, r.tipo_actividad, r.categoria_actividad, r.categoria_actividad_otro 
-                FROM registros r
-                INNER JOIN usuarios u ON r.usuario_id = u.id
-            """
-            count_query = "SELECT COUNT(*) FROM registros r INNER JOIN usuarios u ON r.usuario_id = u.id"
-        else:
-            base_query = """
-                SELECT id, usuario_id, latitud, longitud, descripcion, foto_url, fecha_hora, tipo_actividad, categoria_actividad, categoria_actividad_otro 
-                FROM registros 
-            """
-            count_query = "SELECT COUNT(*) FROM registros"
-        
-        # Construir condiciones WHERE
+        # Un solo JOIN con usuarios: cada registro ya viaja con los datos de su persona
+        # (antes el navegador pedía cada usuario por separado, uno tras otro)
+        join = "INNER JOIN" if territorio else "LEFT JOIN"
+        base_query = f"""
+            SELECT r.id, r.usuario_id, r.latitud, r.longitud, r.descripcion, r.foto_url, r.fecha_hora,
+                   r.tipo_actividad, r.categoria_actividad, r.categoria_actividad_otro,
+                   u.nombre_completo, u.correo, u.cargo, u.curp, u.territorio, u.supervisor
+            FROM registros r
+            {join} usuarios u ON r.usuario_id = u.id
+        """
+        count_query = "SELECT COUNT(*) FROM registros r" + (" INNER JOIN usuarios u ON r.usuario_id = u.id" if territorio else "")
+
         conditions = []
         params = []
-        
         if usuario_id:
-            if territorio:
-                conditions.append("r.usuario_id = %s")
-            else:
-                conditions.append("usuario_id = %s")
+            conditions.append("r.usuario_id = %s")
             params.append(usuario_id)
-        
         if territorio:
             conditions.append("u.territorio = %s")
             params.append(territorio)
-        
-        # Filtros por fecha
         if fecha_inicio:
-            if territorio:
-                conditions.append("r.fecha_hora >= %s")
-            else:
-                conditions.append("fecha_hora >= %s")
+            conditions.append("r.fecha_hora >= %s")
             params.append(fecha_inicio + " 00:00:00")
-        
         if fecha_fin:
-            if territorio:
-                conditions.append("r.fecha_hora <= %s")
-            else:
-                conditions.append("fecha_hora <= %s")
+            conditions.append("r.fecha_hora <= %s")
             params.append(fecha_fin + " 23:59:59")
-        
-        # Agregar WHERE clause si hay condiciones
         if conditions:
             where_clause = " WHERE " + " AND ".join(conditions)
             base_query += where_clause
             count_query += where_clause
-        
-        # Obtener total de registros primero (para paginación)
+
+        # Total para la paginación; sin filtros se usa la estimación del catálogo (contar 2.4 M de filas en cada carga era lento)
         try:
-            total_registros = ejecutar_consulta_segura(count_query, tuple(params) if params else None, fetch_type='one')[0]
+            if not conditions:
+                est = ejecutar_consulta_segura("SELECT reltuples::bigint FROM pg_class WHERE relname = 'registros'", None, fetch_type='one')
+                total_registros = int(est[0]) if est and est[0] and est[0] > 0 else ejecutar_consulta_segura(count_query, None, fetch_type='one')[0]
+            else:
+                total_registros = ejecutar_consulta_segura(count_query, tuple(params), fetch_type='one')[0]
         except Exception as count_error:
             print(f"⚠️ Error obteniendo conteo: {count_error}")
             total_registros = 0
-        
-        # Consulta principal con paginación y orden optimizado
-        if territorio:
-            main_query = base_query + " ORDER BY r.id DESC LIMIT %s OFFSET %s"
-        else:
-            main_query = base_query + " ORDER BY id DESC LIMIT %s OFFSET %s"
-        
-        pagination_params = tuple(params) + (page_size, offset) if params else (page_size, offset)
-        
+
+        main_query = base_query + " ORDER BY r.id DESC LIMIT %s OFFSET %s"
+        pagination_params = tuple(params) + (page_size, offset)
+
         try:
             resultados = ejecutar_consulta_segura(main_query, pagination_params, fetch_type='all')
         except Exception as query_error:
@@ -1778,10 +1757,10 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
                 "has_more": False,
                 "error": "Error temporal de base de datos"
             }
-        
+
         if not resultados:
             resultados = []
-        
+
         # Procesar resultados de forma segura
         registros = []
         for row in resultados:
@@ -1796,7 +1775,16 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
                     "fecha_hora": row[6].isoformat() if row[6] else None,
                     "tipo_actividad": row[7] if len(row) > 7 and row[7] is not None else "campo",
                     "categoria_actividad": row[8] if len(row) > 8 and row[8] is not None else None,
-                    "categoria_actividad_otro": row[9] if len(row) > 9 and row[9] is not None else None
+                    "categoria_actividad_otro": row[9] if len(row) > 9 and row[9] is not None else None,
+                    "usuario": {
+                        "id": row[1],
+                        "nombre_completo": row[10] if row[10] else f"Usuario {row[1]}",
+                        "correo": row[11] or "No disponible",
+                        "cargo": row[12] or "Desconocido",
+                        "curp": row[13],
+                        "territorio": row[14],
+                        "supervisor": row[15]
+                    }
                 }
                 registros.append(registro)
             except Exception as row_error:

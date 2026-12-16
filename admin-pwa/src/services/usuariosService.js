@@ -133,52 +133,34 @@ class UsuariosService {
   }
 
   async obtenerUsuariosPorIds(ids) {
-    try {
-      console.log('🔍 Obteniendo múltiples usuarios:', ids);
-      const usuarios = [];
-      
-      for (const id of ids) {
+    // En paralelo (de 8 en 8) en lugar de uno tras otro
+    const resultado = new Array(ids.length)
+    let siguiente = 0
+    const trabajador = async () => {
+      while (siguiente < ids.length) {
+        const i = siguiente++
+        const id = ids[i]
         try {
-          const usuario = await this.obtenerUsuario(id);
-          if (usuario) {
-            usuarios.push(usuario);
-          } else {
-            // Crear usuario básico si no se encuentra en la base de datos
-            usuarios.push({
-              id: id,
-              nombre_completo: `Usuario ${id}`,
-              correo: `usuario${id}@desconocido.com`,
-              cargo: 'No disponible',
-              supervisor: null,
-              _notFound: true // Marcar como no encontrado
-            });
-          }
+          const usuario = await this.obtenerUsuario(id)
+          resultado[i] = usuario || { id, nombre_completo: `Usuario ${id}`, correo: `usuario${id}@desconocido.com`, cargo: 'No disponible', supervisor: null, _notFound: true }
         } catch (error) {
-          console.warn(`⚠️ No se pudo obtener usuario ${id}, agregando placeholder...`);
-          usuarios.push({
-            id: id,
-            nombre_completo: `Usuario ${id}`,
-            correo: `usuario${id}@desconocido.com`,
-            cargo: 'Error al cargar',
-            supervisor: null,
-            _error: true // Marcar como error
-          });
+          resultado[i] = { id, nombre_completo: `Usuario ${id}`, correo: `usuario${id}@desconocido.com`, cargo: 'Error al cargar', supervisor: null, _error: true }
         }
       }
-      
-      return usuarios;
-    } catch (error) {
-      console.error('❌ Error al obtener múltiples usuarios:', error);
-      return [];
     }
+    await Promise.all(Array.from({ length: Math.min(8, ids.length) }, trabajador))
+    return resultado
   }
 
   async enriquecerRegistrosConUsuarios(registros) {
     try {
       console.log('🔍 Enriqueciendo registros con datos reales de usuarios...');
       
-      // Obtener IDs únicos de usuarios
-      const idsUsuarios = [...new Set(registros.map(r => r.usuario_id))];
+      // Si el servidor ya envió los datos de la persona en cada registro no hay nada que pedir
+      if (registros.every(r => r.usuario && r.usuario.nombre_completo)) return registros;
+
+      // Obtener IDs únicos de usuarios (solo los que faltan)
+      const idsUsuarios = [...new Set(registros.filter(r => !(r.usuario && r.usuario.nombre_completo)).map(r => r.usuario_id))];
       
       // Obtener usuarios por IDs
       const usuarios = await this.obtenerUsuariosPorIds(idsUsuarios);
@@ -190,7 +172,7 @@ class UsuariosService {
       });
       
       // Enriquecer registros con datos de usuario
-      const registrosEnriquecidos = registros.map(registro => ({
+      const registrosEnriquecidos = registros.map(registro => registro.usuario && registro.usuario.nombre_completo ? registro : ({
         ...registro,
         usuario: usuariosMap.get(registro.usuario_id) || {
           id: registro.usuario_id,
