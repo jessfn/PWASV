@@ -1,403 +1,176 @@
 <template>
-  <div :class="['sidebar', { 'collapsed': isCollapsed }]">
-    <!-- Botón de toggle para el sidebar en móviles -->
-    <button class="sidebar-toggle" @click="toggleSidebar">
-      <svg class="toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="3" y1="12" x2="21" y2="12"></line>
-        <line x1="3" y1="6" x2="21" y2="6"></line>
-        <line x1="3" y1="18" x2="21" y2="18"></line>
-      </svg>
-    </button>
-
-    <!-- Cabecera del sidebar con logo animado -->
-    <div class="sidebar-header">
-      <div class="logo-container">
-        <!-- Flor SVG girando como en LoginView -->
-        <div class="logo-animation">
-          <svg class="logo-flower-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <div :class="['sidebar', { 'rail': isRail }]">
+    <div class="sb-inner" @mouseover="onNavOver" @mouseleave="tip = null">
+      <!-- Marca: planta + título -->
+      <div class="sb-brand">
+        <div class="plantbox">
+          <svg class="plant" viewBox="0 0 64 64" aria-hidden="true">
             <defs>
-              <linearGradient id="petalGradientSidebar" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#dcfce7;stop-opacity:1" />
-                <stop offset="30%" style="stop-color:#bbf7d0;stop-opacity:1" />
-                <stop offset="60%" style="stop-color:#86efac;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#4ade80;stop-opacity:1" />
-              </linearGradient>
-              <linearGradient id="centerGradientSidebar" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#22c55e;stop-opacity:1" />
-                <stop offset="50%" style="stop-color:#16a34a;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#15803d;stop-opacity:1" />
-              </linearGradient>
-              <filter id="petalGlowSidebar" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="1.5" result="coloredBlur"/>
-                <feMerge> 
-                  <feMergeNode in="coloredBlur"/>
-                  <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-              </filter>
-              <filter id="centerShadowSidebar" x="-50%" y="-50%" width="200%" height="200%">
-                <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#15803d" flood-opacity="0.4"/>
-              </filter>
+              <linearGradient id="sbLf1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9ffe3"/><stop offset="1" stop-color="#4ade80"/></linearGradient>
+              <linearGradient id="sbLf2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6f7c9"/><stop offset="1" stop-color="#22c55e"/></linearGradient>
+              <linearGradient id="sbPot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c493"/><stop offset="1" stop-color="#c9783f"/></linearGradient>
             </defs>
-            
-            <!-- Grupo de la flor que girará como una unidad -->
-            <g class="flower-rotating-sidebar">
-              <!-- Pétalos de la flor (8 pétalos) -->
-              <!-- Pétalo superior -->
-              <ellipse cx="50" cy="25" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"/>
-              
-              <!-- Pétalo superior derecho -->
-              <ellipse cx="65" cy="35" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(45 65 35)"/>
-              
-              <!-- Pétalo derecho -->
-              <ellipse cx="75" cy="50" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(90 75 50)"/>
-              
-              <!-- Pétalo inferior derecho -->
-              <ellipse cx="65" cy="65" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(135 65 65)"/>
-              
-              <!-- Pétalo inferior -->
-              <ellipse cx="50" cy="75" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(180 50 75)"/>
-              
-              <!-- Pétalo inferior izquierdo -->
-              <ellipse cx="35" cy="65" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(225 35 65)"/>
-              
-              <!-- Pétalo izquierdo -->
-              <ellipse cx="25" cy="50" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(270 25 50)"/>
-              
-              <!-- Pétalo superior izquierdo -->
-              <ellipse cx="35" cy="35" rx="8" ry="15" 
-                       fill="url(#petalGradientSidebar)" filter="url(#petalGlowSidebar)"
-                       transform="rotate(315 35 35)"/>
-              
-              <!-- Centro de la flor -->
-              <circle cx="50" cy="50" r="12" 
-                      fill="url(#centerGradientSidebar)" filter="url(#centerShadowSidebar)"/>
-              
-              <!-- Detalles del centro -->
-              <circle cx="50" cy="50" r="8" 
-                      fill="#22c55e" opacity="0.8"/>
-              <circle cx="47" cy="47" r="3" 
-                      fill="#86efac" opacity="0.6"/>
-              
-              <!-- Pequeños detalles en los pétalos -->
-              <circle cx="50" cy="30" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="62" cy="38" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="70" cy="50" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="62" cy="62" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="50" cy="70" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="38" cy="62" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="30" cy="50" r="1.5" fill="#22c55e" opacity="0.7"/>
-              <circle cx="38" cy="38" r="1.5" fill="#22c55e" opacity="0.7"/>
+            <g class="sway">
+              <path d="M32 43 C32 36 31 29 32 21" stroke="#34d399" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+              <g class="leaf l1"><path d="M32 33 C24 33 18 28 17 21 C25 20 31 25 32 33Z" fill="url(#sbLf1)"/></g>
+              <g class="leaf l2"><path d="M32 29 C40 29 46 24 47 17 C39 16 33 21 32 29Z" fill="url(#sbLf2)"/></g>
+              <g class="leaf l3"><path d="M32 22 C27 17 27 10 32 5 C37 10 37 17 32 22Z" fill="url(#sbLf1)"/></g>
             </g>
+            <ellipse cx="32" cy="44" rx="13" ry="3" fill="#6b4423"/>
+            <path d="M17 43 H47 L43.5 58 Q43 60 41 60 H23 Q21 60 20.5 58 Z" fill="url(#sbPot)"/>
+            <rect x="15" y="40.5" width="34" height="5" rx="2.5" fill="#f0b27a"/>
+            <path d="M17 45.5 H47" stroke="rgba(0,0,0,.12)" stroke-width="1"/>
           </svg>
         </div>
-        
-        <!-- Texto del logo con efecto de brillo -->
-        <div class="logo-text">
-          <h1 class="brand-name">SEMBRANDO VIDA</h1>
-          <p class="brand-tagline">App de Seguimiento</p>
-          
-          <!-- Información del usuario - Liquid glass, fondo fluido animado -->
-          <div class="user-card">
-            <!-- Manchas de luz fluidas detrás del contenido (canvas orgánico) -->
-            <span class="user-card-blob blob-a" aria-hidden="true"></span>
-            <span class="user-card-blob blob-b" aria-hidden="true"></span>
-
-            <div class="user-card-row">
-              <!-- Avatar con iniciales -->
-              <div class="user-avatar">
-                <span class="avatar-initials">{{ userInitials }}</span>
-                <div class="avatar-status"></div>
-              </div>
-
-              <!-- Info principal -->
-              <div class="user-main-info">
-                <h4 class="user-name-title">{{ userFullName }}</h4>
-                <span class="user-handle">@{{ userDisplayName }}</span>
-              </div>
-            </div>
-
-            <span v-if="userCargo" class="user-role-badge">{{ userCargo }}</span>
-
-            <!-- Territorio (solo para usuarios territoriales) -->
-            <div v-if="isTerritorial && territorioAsignado" class="user-territory-section">
-              <div class="territory-badge">
-                <svg class="territory-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                  <circle cx="12" cy="10" r="3"/>
-                </svg>
-                <span>{{ territorioAsignado }}</span>
-              </div>
-              <p v-if="estadosDelTerritorio" class="territory-states">{{ estadosDelTerritorio }}</p>
-            </div>
-          </div>
-          
-          <div class="text-underline"></div>
+        <div class="bt">
+          <b><span>Aplicación de</span>Seguimiento</b>
+          <small class="sv-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg><em>Sembrando Vida</em></small>
         </div>
       </div>
-    </div>
 
-    <!-- Enlaces rápidos: Geoportal y App Móvil -->
-    <div class="quick-links-wrapper">
-      <div class="quick-links-header" @click="quickLinksExpanded = !quickLinksExpanded">
-        <div class="header-title-wrapper">
-          <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Celular -->
-            <rect x="6" y="2" width="10" height="16" rx="1.5" ry="1.5"/>
-            <line x1="11" y1="16" x2="11.01" y2="16"/>
-            <!-- Cursor/Puntero grande apuntando al centro con animación y borde -->
-            <path class="cursor-pointer" d="M12 5 L12 16 L15.5 12.5 L18 18 L20.5 17 L18 11.5 L23 10.5 Z" fill="currentColor" stroke="#15803d" stroke-width="0.8" stroke-linejoin="miter"/>
-          </svg>
-          <span class="header-title">Enlaces Rápidos</span>
-        </div>
-        <svg class="header-chevron" :class="{ 'rotated': quickLinksExpanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </div>
-      <transition 
-        name="links-expand"
-        @enter="onEnter"
-        @leave="onLeave"
-      >
-        <div v-show="quickLinksExpanded" class="quick-links-content">
-          <a v-if="isAdmin" href="https://geoportal.sembrandodatos.com/" target="_blank" class="quick-link geoportal">
-        <div class="link-icon-container">
-          <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M2 12h20"/>
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-          </svg>
-        </div>
-        <span>Geoportal</span>
-      </a>
-      <a href="https://app.sembrandodatos.com/login" target="_blank" class="quick-link app-movil">
-        <div class="link-icon-container">
-          <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
-            <line x1="12" y1="18" x2="12.01" y2="18"/>
-          </svg>
-        </div>
-        <span>App Móvil</span>
-      </a>
-      
-      <!-- Resumen Ejecutivo -->
-      <a href="https://dashboard.sembrandodatos.com/public/dashboard/8b229025-50fd-477e-80ed-174d293cc82f?territorio=" target="_blank" class="quick-link resumen-ejecutivo">
-        <div class="link-icon-container">
-          <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <path d="M9 9h6v6H9z"/>
-            <path d="M9 3v6"/>
-            <path d="M21 9h-6"/>
-            <path d="M9 15v6"/>
-            <path d="M15 15h6"/>
-          </svg>
-        </div>
-        <span>Resumen Ejecutivo</span>
-      </a>
-        </div>
-      </transition>
-    </div>
-
-    <!-- Navegación principal -->
-    <nav class="sidebar-nav">
-      <ul>
-        <!-- Visor de seguimiento -->
+      <!-- Navegación principal -->
+      <nav class="sidebar-nav">
+        <ul>
+        <li v-if="tienePermiso('visor') || tienePermiso('asistencia') || tienePermiso('registros') || tienePermiso('historiales')" class="nav-group">Seguimiento</li>
         <li class="nav-item" :class="{ active: $route.name === 'VisorMap' }" v-if="tienePermiso('visor')">
           <router-link to="/visor-map" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M8 3h3a7 7 0 0 0 3 18h-3A17 17 0 0 1 8 3z"/>
-                <path d="M16 12h3"/>
-                <path d="M16 18h2"/>
-                <path d="M16 6h2"/>
-                <path d="M3 12h3"/>
-                <path d="M6 6h2"/>
-                <path d="M6 18h2"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
             </div>
             <span class="nav-text">Visor de Seguimiento</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Asistencia -->
         <li class="nav-item" :class="{ active: $route.name === 'Asistencia' }" v-if="tienePermiso('asistencia')">
           <router-link to="/asistencia" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                <polyline points="22 4 12 14.01 9 11.01"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
             </div>
             <span class="nav-text">Asistencia</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Registro de Actividades -->
         <li class="nav-item" :class="{ active: $route.name === 'Registros' }" v-if="tienePermiso('registros')">
           <router-link to="/registros" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="16" y1="13" x2="8" y2="13"/>
-                <line x1="16" y1="17" x2="8" y2="17"/>
-                <polyline points="10 9 9 9 8 9"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
             </div>
             <span class="nav-text">Registro de Actividades</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Usuarios -->
-        <li class="nav-item" :class="{ active: $route.name === 'Usuarios' }" v-if="tienePermiso('usuarios')">
-          <router-link to="/usuarios" class="nav-link">
-            <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                <circle cx="9" cy="7" r="4"/>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-              </svg>
-            </div>
-            <span class="nav-text">Usuarios</span>
-          </router-link>
-          <div class="nav-indicator"></div>
-        </li>
-
-        <!-- Historiales -->
         <li class="nav-item" :class="{ active: $route.name === 'Historiales' }" v-if="tienePermiso('historiales')">
           <router-link to="/historiales" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/>
-                <polyline points="12 6 12 12 16 14"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
             </div>
             <span class="nav-text">Historiales</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Reportes -->
+        <li v-if="tienePermiso('usuarios') || tienePermiso('reportes') || tienePermiso('notificaciones') || tienePermiso('manuales') || tienePermiso('estadisticas')" class="nav-group">Gestión</li>
+        <li class="nav-item" :class="{ active: $route.name === 'Usuarios' }" v-if="tienePermiso('usuarios')">
+          <router-link to="/usuarios" class="nav-link">
+            <div class="nav-icon-container">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <span class="nav-text">Usuarios</span>
+          </router-link>
+        </li>
         <li class="nav-item" :class="{ active: $route.name === 'Reportes' }" v-if="tienePermiso('reportes')">
           <router-link to="/reportes" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10"/>
-                <line x1="12" y1="20" x2="12" y2="4"/>
-                <line x1="6" y1="20" x2="6" y2="14"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
             </div>
             <span class="nav-text">Reportes</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Notificaciones -->
         <li class="nav-item" :class="{ active: $route.name === 'Notificaciones' }" v-if="tienePermiso('notificaciones')">
           <router-link to="/notificaciones" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
               <span class="notification-badge" v-if="unreadNotifications">{{ unreadNotifications }}</span>
             </div>
             <span class="nav-text">Notificaciones</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Manuales -->
         <li class="nav-item" :class="{ active: $route.name === 'Manuales' }" v-if="tienePermiso('manuales')">
           <router-link to="/manuales" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-                <circle cx="12" cy="10" r="2"/>
-                <path d="M12 14v3"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             </div>
             <span class="nav-text">Manuales</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Estadísticas -->
         <li class="nav-item" :class="{ active: $route.name === 'Estadisticas' }" v-if="tienePermiso('estadisticas')">
           <router-link to="/estadisticas" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7"/>
-                <rect x="14" y="3" width="7" height="7"/>
-                <rect x="14" y="14" width="7" height="7"/>
-                <rect x="3" y="14" width="7" height="7"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
             </div>
             <span class="nav-text">Estadísticas</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Permisos Administrativos -->
+        <li v-if="tienePermiso('permisos') || tienePermiso('configuracion')" class="nav-group">Sistema</li>
         <li class="nav-item" :class="{ active: $route.name === 'Permisos' }" v-if="tienePermiso('permisos')">
           <router-link to="/permisos" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
             </div>
             <span class="nav-text">Permisos Administrativos</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-
-        <!-- Configuración -->
         <li class="nav-item" :class="{ active: $route.name === 'Configuracion' }" v-if="tienePermiso('configuracion')">
           <router-link to="/configuracion" class="nav-link">
             <div class="nav-icon-container">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-              </svg>
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
             </div>
             <span class="nav-text">Configuración</span>
           </router-link>
-          <div class="nav-indicator"></div>
         </li>
-      </ul>
-    </nav>
+        </ul>
+      <!-- Enlaces rápidos -->
+      <div class="quick-links-wrapper">
+        <button type="button" class="quick-links-header" @click="quickLinksExpanded = !quickLinksExpanded" data-tip="Enlaces rápidos">
+          <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span>
+          <span class="header-title">Enlaces rápidos</span>
+          <svg class="header-chevron" :class="{ 'rotated': quickLinksExpanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="quick-links-content" :class="{ open: quickLinksExpanded }">
+          <div class="ql-inner">
+            <a v-if="isAdmin" href="https://geoportal.sembrandodatos.com/" target="_blank" rel="noopener" class="quick-link" data-tip="Geoportal">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-text">Geoportal</span>
+            </a>
+            <a href="https://app.sembrandodatos.com/login" target="_blank" rel="noopener" class="quick-link" data-tip="App Móvil">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span><span class="nav-text">App Móvil</span>
+            </a>
+            <a href="https://dashboard.sembrandodatos.com/public/dashboard/8b229025-50fd-477e-80ed-174d293cc82f?territorio=" target="_blank" rel="noopener" class="quick-link" data-tip="Resumen Ejecutivo">
+              <span class="ql-icon"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="nav-text">Resumen Ejecutivo</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      </nav>
 
-    <!-- Cerrar sesión -->
-    <div class="sidebar-footer">
-      <button @click="showLogoutModal = true" class="logout-button">
-        <svg class="logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
-        </svg>
-        <span>Cerrar Sesión</span>
-      </button>
+      <!-- Usuario y cierre de sesión -->
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div class="user-avatar"><span class="avatar-initials">{{ userInitials }}</span></div>
+          <div class="user-details">
+            <h4 class="user-name-title">{{ userFullName }}</h4>
+            <span class="user-role">{{ userCargo || roleDisplayName }}</span>
+            <span v-if="isTerritorial && territorioAsignado" class="user-territory" :title="estadosDelTerritorio">{{ territorioAsignado }}</span>
+          </div>
+          <button @click="showLogoutModal = true" class="logout-button" data-tip="Cerrar sesión" aria-label="Cerrar sesión">
+            <svg class="logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
-    
+
+    <!-- Pestaña de pliegue (pegada al borde derecho) -->
+    <button type="button" class="sb-tab" @click="toggleRail" :aria-label="isRail ? 'Expandir menú' : 'Reducir menú'">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+
+    <!-- Etiqueta flotante (menú reducido) -->
+    <div v-if="tip" class="sb-tip" :style="{ top: tip.y + 'px', left: tip.x + 'px' }">{{ tip.text }}</div>
+
     <!-- Modal de confirmación de cierre de sesión -->
     <Teleport to="body">
       <transition name="modal">
@@ -492,8 +265,7 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+<script setup>import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import authService from '../services/authService'
 
@@ -501,7 +273,36 @@ import authService from '../services/authService'
 const router = useRouter()
 
 // Estados
-const isCollapsed = ref(false)
+// Menú reducido (solo iconos). Se recuerda la elección; en pantallas angostas arranca reducido.
+const RAIL_KEY = 'sb_rail'
+const leerRail = () => {
+  try {
+    const g = localStorage.getItem(RAIL_KEY)
+    if (g === '1') return true
+    if (g === '0') return false
+  } catch (e) { /* sin almacenamiento */ }
+  return window.innerWidth < 1100
+}
+const isRail = ref(leerRail())
+const tip = ref(null)
+const aplicarAncho = () => {
+  document.documentElement.style.setProperty('--sb-w', isRail.value ? '84px' : '272px')
+}
+watch(isRail, aplicarAncho, { immediate: true })
+const toggleRail = () => {
+  isRail.value = !isRail.value
+  tip.value = null
+  try { localStorage.setItem(RAIL_KEY, isRail.value ? '1' : '0') } catch (e) { /* sin almacenamiento */ }
+}
+const onNavOver = (e) => {
+  if (!isRail.value) { tip.value = null; return }
+  const el = e.target.closest && e.target.closest('.nav-link, [data-tip]')
+  if (!el) { tip.value = null; return }
+  const r = el.getBoundingClientRect()
+  const t = el.querySelector('.nav-text')
+  const texto = el.dataset.tip || (t ? t.textContent.trim() : '')
+  tip.value = texto ? { text: texto, x: r.right + 14, y: r.top + r.height / 2 } : null
+}
 const showLogoutModal = ref(false)
 const currentUser = ref(null)
 const unreadNotifications = ref(0)
@@ -608,7 +409,7 @@ const TERRITORIOS_ESTADOS = {
   'Tapachula': ['Chiapas'],
   'Teapa': ['Tabasco'],
   'Tlaxcala / Estado de México': ['Tlaxcala', 'Estado de México'],
-  'Tzucacab / Opb': ['Quintana Roo'],
+  'Tzucacab / Opb': ['Yucatán', 'Quintana Roo'],  // Tzucacab (Yucatán) y Othón P. Blanco (Quintana Roo)
   'Xpujil': ['Campeche'],
   'Oficinas Centrales': ['Ciudad de México']
 }
@@ -640,9 +441,6 @@ const tienePermiso = (permiso) => {
 }
 
 // Métodos
-const toggleSidebar = () => {
-  isCollapsed.value = !isCollapsed.value
-}
 
 const closeModal = () => {
   showLogoutModal.value = false
@@ -726,1295 +524,490 @@ const onLeave = (el) => {
     el.style.height = '0'
     el.style.opacity = '0'
   })
-}
-</script>
+}</script>
 
 <style scoped>
-/* Importación de fuentes */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
-/* Variables de colores */
-:root {
-  --primary-dark: #1B5E20;
-  --primary: #2E7D32;
-  --primary-light: #4CAF50;
-  --accent: #FFFFFF;
-  --accent-light: #E8F5E9;
-  --accent-very-light: #F1F8E9;
-  --background: #FFFFFF;
-  --surface: #F5F5F5;
-  --surface-hover: #EEEEEE;
-  --text-primary: #212121;
-  --text-secondary: #757575;
-  --text-light: #FFFFFF;
-  --text-highlight: #FFFF8D;
-  --border-light: rgba(255, 255, 255, 0.3);
-  --border-dark: rgba(0, 0, 0, 0.1);
-  --shadow-color: rgba(0, 0, 0, 0.2);
-  --error: #FF5252;
-  --warning: #FFD740;
-  --info: #40C4FF;
-  --success: #69F0AE;
-}
-
-/* Base */
+/* ============================================================
+   BARRA LATERAL · cristal verde, pegada al borde, con modo reducido
+   ============================================================ */
 .sidebar {
+  --tab: #165722;
   position: fixed;
   left: 0;
   top: 0;
   bottom: 0;
-  width: min(220px, 18vw);
-  max-width: 240px;
-  min-width: 200px;
-  background: linear-gradient(135deg, 
-    #388E3C 0%, 
-    #2E7D32 50%, 
-    #1B5E20 100%);
-  color: var(--text-light);
-  display: flex;
-  flex-direction: column;
+  width: 272px;
   z-index: 1000;
-  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow-y: auto;
-  overflow-x: hidden;
-  border-radius: 0;
-  font-family: 'Poppins', 'Segoe UI', sans-serif;
-  /* Asegurar que siempre esté visible */
-  transform: translateX(0);
+  color: #eaf6ea;
+  font-family: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', system-ui, sans-serif;
+  background:
+    radial-gradient(120% 50% at 0% 0%, rgba(120, 220, 140, 0.26), transparent 60%),
+    radial-gradient(90% 45% at 100% 100%, rgba(255, 255, 255, 0.07), transparent 60%),
+    linear-gradient(180deg, #1d6a2b 0%, #14501f 55%, #0e3a17 100%);
+  box-shadow: 6px 0 28px rgba(14, 58, 23, 0.22);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
 }
+.sidebar *, .sidebar *::before, .sidebar *::after { box-sizing: border-box; }
+.sidebar.rail { width: 84px; }
 
-/* Modo colapsado (solo en desktop) */
-.sidebar.collapsed {
-  width: 70px;
-}
-
-.sidebar.collapsed .logo-text,
-.sidebar.collapsed .brand-tagline,
-.sidebar.collapsed .quick-links span,
-.sidebar.collapsed .nav-text,
-.sidebar.collapsed .user-details,
-.sidebar.collapsed .logout-button span {
-  display: none;
-}
-
-.sidebar.collapsed .nav-icon-container,
-.sidebar.collapsed .link-icon-container {
-  margin: 0 auto;
-}
-
-/* Toggle Button para móviles - Oculto porque el sidebar siempre está visible */
-.sidebar-toggle {
-  position: absolute;
-  top: 16px;
-  right: -44px;
-  width: 40px;
-  height: 40px;
-  background: var(--primary);
-  border: none;
-  border-radius: 50%;
-  color: white;
-  display: none; /* Siempre oculto */
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-  z-index: 10;
-  transition: all 0.3s ease;
-}
-
-.sidebar-toggle:hover {
-  background: var(--primary-dark);
-  transform: scale(1.05);
-}
-
-.toggle-icon {
-  width: 22px;
-  height: 22px;
-}
-
-/* Header */
-.sidebar-header {
-  padding: 4px 12px 8px;
-  position: relative;
-}
-
-.logo-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.logo-animation {
-  width: 42px;
-  height: 42px;
-  position: relative;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* SVG de la flor girando como en LoginView */
-.logo-flower-svg {
-  width: 100%;
+.sb-inner {
   height: 100%;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
-}
-
-/* Animaciones del logo de flor girando igual que en LoginView */
-.flower-rotating-sidebar {
-  animation: smoothRotationSidebar 6s linear infinite;
-  transform-origin: 50px 50px;
-}
-
-@keyframes smoothRotationSidebar {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Efectos hover para la nueva animación SVG */
-.logo-animation:hover .logo-flower-svg {
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.2));
-}
-
-.logo-animation:hover .flower-rotating-sidebar {
-  animation-duration: 4s;
-}
-
-.logo-text {
   display: flex;
   flex-direction: column;
+  padding: 18px 12px 12px;
+  overflow: hidden;
+}
+.rail .sb-inner { align-items: center; padding-left: 0; padding-right: 0; }
+
+/* ---------- Marca ---------- */
+.sb-brand {
+  display: flex;
   align-items: center;
-  text-align: center;
+  gap: 12px;
   width: 100%;
+  padding: 2px 6px 14px;
+}
+.rail .sb-brand { justify-content: center; padding: 2px 0 12px; }
+.plantbox {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+.plant { width: 40px; height: 40px; overflow: visible; }
+.sway {
+  transform-origin: 32px 43px;
+  animation: sbSway 6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+.leaf { transform-box: fill-box; will-change: transform; }
+.l1 { transform-origin: 100% 100%; animation: sbLfa 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate; }
+.l2 { transform-origin: 0% 100%; animation: sbLfb 2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate; }
+.l3 { transform-origin: 50% 100%; animation: sbLfc 3s cubic-bezier(0.45, 0.05, 0.55, 0.95) -1.5s infinite alternate; }
+@keyframes sbSway {
+  0% { transform: rotate(-3deg) translateX(-0.3px); }
+  25% { transform: rotate(1.5deg); }
+  50% { transform: rotate(3.5deg) translateX(0.3px); }
+  75% { transform: rotate(-1deg); }
+  100% { transform: rotate(-3deg) translateX(-0.3px); }
+}
+@keyframes sbLfa { from { transform: rotate(-5deg); } to { transform: rotate(4deg); } }
+@keyframes sbLfb { from { transform: rotate(4deg); } to { transform: rotate(-5deg); } }
+@keyframes sbLfc { from { transform: rotate(-3deg) scale(1); } to { transform: rotate(3deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) {
+  .sway, .leaf { animation: none !important; }
 }
 
-.brand-name {
-  font-family: 'Montserrat', sans-serif;
-  font-size: 15px;
+.bt { min-width: 0; }
+.rail .bt { display: none; }
+.bt b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.05;
   font-weight: 800;
-  color: var(--text-light);
-  letter-spacing: 0.5px;
-  margin: 0;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #e8ffd4 0%, #d4ff9a 15%, #c6f76c 30%, #fff8b8 50%, #ffe566 70%, #ffdd44 85%, #ffd700 100%);
-  background-size: 200% 200%;
+  letter-spacing: -0.025em;
+  background: linear-gradient(100deg, #ffffff 0%, #d8ffe2 55%, #9af0b4 100%);
   -webkit-background-clip: text;
-  color: transparent;
   background-clip: text;
-  animation: gradientTextBright 4s ease infinite;
+  color: transparent;
+  white-space: nowrap;
+}
+.bt b span {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #bff5cf;
+  -webkit-text-fill-color: #bff5cf;
+  margin-bottom: 3px;
+  opacity: 0.9;
+}
+.sv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e9fff0;
+  white-space: nowrap;
+}
+.sv-pill svg { width: 13px; height: 13px; color: #8df0a5; flex: none; }
+.sv-pill em {
+  font-style: normal;
+  background: linear-gradient(90deg, #ffffff, #b9f6c9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-@keyframes gradientTextBright {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-.brand-tagline {
-  font-size: 11px;
-  font-weight: 500;
-  color: #FFFFFF;
-  opacity: 0.95;
-  margin: 4px 0 0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.text-underline {
-  width: 85%;
-  height: 3px;
-  background: linear-gradient(90deg, 
-    transparent 0%,
-    #10b981 15%,
-    #22c55e 35%,
-    #4ade80 50%,
-    #22c55e 65%,
-    #10b981 85%,
-    transparent 100%);
-  margin: 8px auto 0 auto;
-  border-radius: 2px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 
-    0 0 8px rgba(16, 185, 129, 0.6),
-    0 0 15px rgba(34, 197, 94, 0.4),
-    0 0 25px rgba(74, 222, 128, 0.2);
-}
-
-/* Luz que recorre de lado a lado */
-.text-underline::before {
-  content: "";
-  position: absolute;
-  width: 35%;
-  height: 150%;
-  top: -25%;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(134, 239, 172, 0.3) 10%,
-    rgba(187, 247, 208, 0.6) 30%,
-    rgba(255, 255, 255, 1) 50%,
-    rgba(187, 247, 208, 0.6) 70%,
-    rgba(134, 239, 172, 0.3) 90%,
-    transparent 100%);
-  left: -35%;
-  animation: shineSideToSide 3s infinite ease-in-out;
-  border-radius: 2px;
-  filter: blur(0.5px);
-  box-shadow: 0 0 10px rgba(134, 239, 172, 0.9);
-}
-
-.text-underline::after {
-  display: none;
-}
-
-@keyframes shineSideToSide {
-  0% {
-    left: -35%;
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    left: 100%;
-    opacity: 0;
-  }
-}
-
-/* Links rápidos */
-.quick-links-wrapper {
-  margin: 0 10px 10px;
-  background: transparent;
-  border-radius: 10px;
-  border: none;
-  overflow: hidden;
-  transition: all 0.3s ease;
-}
-
-.quick-links-wrapper:hover {
-  background: transparent;
-}
-
+/* ---------- Enlaces rápidos ---------- */
+.quick-links-wrapper { width: 100%; margin: 2px 0 2px; }
 .quick-links-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #dff0df;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
-  background: linear-gradient(135deg, 
-    rgba(34, 197, 94, 0.25) 0%, 
-    rgba(22, 163, 74, 0.35) 100%);
-  border: none;
-  border-radius: 10px;
-  user-select: none;
-  min-height: 36px;
-  position: relative;
-  overflow: hidden;
+  text-align: left;
+  transition: background 0.2s ease;
 }
-
-.quick-links-header::before {
-  display: none;
-}
-
-.quick-links-header::after {
-  display: none;
-}
-
-.header-title-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  position: relative;
-  z-index: 1;
-}
-
-.header-icon {
-  width: 18px;
-  height: 18px;
-  color: #39ff14;
-  flex-shrink: 0;
-  margin-top: 0;
-}
-
-.cursor-pointer {
-  stroke: #15803d;
-  stroke-width: 0.8;
-  fill: currentColor;
-}
-
-.header-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: #39ff14;
-  letter-spacing: 0.4px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-}
-
-.quick-links-header:hover {
-  background: linear-gradient(135deg, 
-    rgba(34, 197, 94, 0.4) 0%, 
-    rgba(22, 163, 74, 0.5) 100%);
-  transform: translateY(-1px);
-}
-
-.quick-links-header:active {
-  transform: scale(0.98);
-}
-
-@keyframes shimmer-text {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.header-chevron {
-  width: 16px;
-  height: 16px;
-  color: #ffffff;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  flex-shrink: 0;
-  will-change: transform;
-  opacity: 0.9;
-  margin-top: -1px;
-  position: relative;
-  z-index: 1;
-}
-
-.header-chevron.rotated {
-  transform: rotate(180deg);
-}
-
+.quick-links-header:hover { background: rgba(255, 255, 255, 0.13); }
+.header-title { flex: 1; white-space: nowrap; }
+.header-chevron { width: 16px; height: 16px; flex: none; transition: transform 0.25s ease; opacity: 0.8; }
+.header-chevron.rotated { transform: rotate(180deg); }
+.ql-icon { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; }
+.ql-icon svg { width: 22px; height: 22px; }
 .quick-links-content {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 14px 12px;
-  min-height: fit-content;
-}
-
-/* Transiciones fluidas para colapsar/expandir */
-.links-expand-enter-active {
-  transition: height 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-              opacity 0.25s ease-in;
-  overflow: hidden;
-}
-
-.links-expand-leave-active {
-  transition: height 0.25s cubic-bezier(0.4, 0, 1, 1),
-              opacity 0.2s ease-out;
-  overflow: hidden;
-}
-
-.links-expand-enter-from,
-.links-expand-leave-to {
+  display: grid;
+  grid-template-rows: 0fr;
   opacity: 0;
+  transition: grid-template-rows 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
 }
-
+.quick-links-content.open { grid-template-rows: 1fr; opacity: 1; }
+.ql-inner { overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding-top: 4px; }
 .quick-link {
   display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 26px;
+  border-radius: 12px;
+  color: #cfe7d2;
+  font-size: 13.5px;
   text-decoration: none;
-  color: white;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  transition: all 0.3s ease;
-  width: 45%;
-  max-width: 70px;
-  min-height: 52px;
-  position: relative;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.2s ease, color 0.2s ease;
 }
+.quick-link:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.quick-link .ql-icon, .quick-link .ql-icon svg { width: 20px; height: 20px; }
+.rail .quick-links-wrapper { width: auto; }
+.rail .quick-links-header { width: 52px; height: 40px; padding: 0; justify-content: center; }
+.rail .header-title, .rail .header-chevron { display: none; }
+.rail .quick-link { width: 52px; height: 40px; padding: 0; justify-content: center; }
+.rail .quick-link .nav-text { display: none; }
 
-/* Cuando App Móvil es el primer elemento (no hay Geoportal), ocupa todo el ancho */
-.quick-link.app-movil:first-child {
-  width: 100%;
-  max-width: none;
-}
-
-/* Tercer botón ocupa toda la fila inferior */
-.quick-link.resumen-ejecutivo {
-  width: 100%;
-  max-width: none;
-  min-height: 44px;
-  margin-top: 0;
-}
-
-.quick-link:hover {
-  transform: translateY(-2px);
-}
-
-.quick-link.geoportal {
-  color: white;
-  background: rgba(46, 125, 50, 0.8);
-}
-
-.quick-link.geoportal:hover {
-  background: rgba(46, 125, 50, 0.9);
-}
-
-.quick-link.app-movil {
-  color: white;
-  background: linear-gradient(135deg, rgba(38, 166, 154, 0.7) 0%, rgba(33, 150, 243, 0.7) 100%);
-}
-
-.quick-link.app-movil:hover {
-  background: linear-gradient(135deg, rgba(38, 166, 154, 0.8) 0%, rgba(33, 150, 243, 0.8) 100%);
-}
-
-.quick-link.resumen-ejecutivo {
-  background: linear-gradient(135deg, rgba(156, 39, 176, 0.7) 0%, rgba(103, 58, 183, 0.7) 100%);
-}
-
-.quick-link.resumen-ejecutivo:hover {
-  background: linear-gradient(135deg, rgba(156, 39, 176, 0.8) 0%, rgba(103, 58, 183, 0.8) 100%);
-}
-
-.link-icon-container {
-  width: 24px;
-  height: 24px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 1;
-  transition: all 0.3s ease;
-  border: none;
-  flex-shrink: 0;
-}
-
-.quick-link:hover .link-icon-container {
-  transform: scale(1.1);
-  background: rgba(255, 255, 255, 0.25);
-}
-
-.quick-link.geoportal .link-icon-container {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.quick-link.app-movil .link-icon-container {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.link-icon {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2;
-  color: white;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
-}
-
-.quick-link span {
-  font-size: 9px;
-  font-weight: 400;
-  position: relative;
-  z-index: 1;
-  color: white;
-  letter-spacing: 0.1px;
-  white-space: nowrap;
-  text-align: center;
-  line-height: 1.2;
-}
-
-.quick-link:active .link-icon-container {
-  transform: scale(0.95);
-}
-
-/* Navegación */
+/* ---------- Navegación ---------- */
 .sidebar-nav {
-  flex: 1;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 6px 10px 12px;
+  overflow-x: hidden;
+  scrollbar-width: none;
 }
-
-.sidebar-nav::-webkit-scrollbar {
-  width: 4px;
+.sidebar-nav::-webkit-scrollbar { display: none; }
+.sb-brand, .quick-links-wrapper, .sidebar-footer { flex: none; }
+.sidebar-nav ul { list-style: none; margin: 0; padding: 0; }
+.nav-group {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  padding: 10px 12px 3px;
+  font-weight: 700;
+  white-space: nowrap;
 }
-
-.sidebar-nav::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-nav::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-}
-
-.sidebar-nav ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.nav-item {
-  position: relative;
-  margin-bottom: 5px;
-  overflow: hidden;
-}
-
+.rail .nav-group { font-size: 0; padding: 0; margin: 7px auto; width: 28px; height: 1px; background: rgba(255, 255, 255, 0.18); opacity: 1; }
+.nav-item { position: relative; margin: 1px 0; }
 .nav-link {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 8px 10px;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #dff0df;
   text-decoration: none;
-  color: var(--text-light);
-  border-radius: 15px;
-  transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-  font-weight: 400;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+  white-space: nowrap;
 }
-
-.nav-link::before {
+.nav-link:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.nav-icon-container { position: relative; width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; }
+.nav-icon { width: 22px; height: 22px; opacity: 0.85; transition: transform 0.22s ease, opacity 0.2s ease; }
+.nav-link:hover .nav-icon { transform: scale(1.08); opacity: 1; }
+.nav-item.active .nav-link {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.12));
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+.nav-item.active .nav-icon { opacity: 1; }
+.nav-item.active::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(255, 255, 255, 0);
-  transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  z-index: 0;
-  border-radius: 15px;
-  backdrop-filter: blur(0px);
-  transform: scale(0.95);
-  opacity: 0;
-}
-
-.nav-link:hover::before {
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(10px);
-  transform: scale(1);
-  opacity: 1;
-}
-
-.nav-icon-container {
-  width: 26px;
-  height: 26px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 8px;
-  position: relative;
-  z-index: 1;
-  transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.nav-icon {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2;
-  transition: all 0.3s ease;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
-  color: #FFFFFF;
-}
-
-.nav-text {
-  font-size: 12px;
-  font-weight: 400;
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  letter-spacing: 0.3px;
-  color: #FFFFFF;
-}
-
-.nav-indicator {
-  position: absolute;
-  left: 0;
+  left: -12px;
   top: 50%;
-  transform: translateY(-50%) scaleY(0);
   width: 4px;
-  height: 70%;
-  background: var(--text-highlight);
+  height: 22px;
   border-radius: 0 4px 4px 0;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  opacity: 0;
-  box-shadow: 0 0 10px rgba(255, 255, 141, 0.6);
+  background: #a7f3b8;
+  transform: translateY(-50%);
+  box-shadow: 0 0 12px #7ee89a;
 }
-
-/* Estado activo para items de navegación - Liquid Glass Effect */
-.nav-item.active .nav-link::before {
-  background: linear-gradient(135deg, 
-    rgba(255, 255, 255, 0.4) 0%,
-    rgba(255, 255, 255, 0.1) 50%,
-    rgba(255, 255, 255, 0.3) 100%);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 15px;
-  box-shadow: 
-    0 8px 32px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1);
-  transform: scale(1);
-  opacity: 1;
-}
-
-.nav-item.active .nav-icon-container {
-  background: linear-gradient(135deg,
-    rgba(255, 255, 255, 0.5) 0%,
-    rgba(255, 255, 255, 0.2) 50%,
-    rgba(255, 255, 255, 0.4) 100%);
-  backdrop-filter: blur(15px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 
-    0 8px 25px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.2);
-  transform: translateY(-1px) scale(1.05);
-  border-radius: 12px;
-}
-
-.nav-item.active .nav-text {
-  font-weight: 400;
-  color: #FFFFFF;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.nav-item.active .nav-icon {
-  color: #FFFFFF;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
-}
-
-.nav-item.active .nav-indicator {
-  opacity: 1;
-  transform: translateY(-50%) scaleY(1);
-}
-
-/* Liquid Glass Transition Effect */
-.nav-item::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.2) 25%,
-    rgba(255, 255, 255, 0.4) 50%,
-    rgba(255, 255, 255, 0.2) 75%,
-    transparent 100%);
-  backdrop-filter: blur(10px);
-  transition: left 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  border-radius: 15px;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.nav-item.active::after {
-  left: 100%;
-}
-
-/* Hover effects */
-.nav-link:hover .nav-icon-container {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.25);
-}
-
-/* Notification badge */
+.rail .nav-item { display: flex; justify-content: center; }
+.rail .nav-item.active::before { left: -16px; }
+.rail .nav-link { width: 52px; height: 40px; padding: 0; justify-content: center; }
+.rail .nav-text { display: none; }
 .notification-badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 18px;
-  height: 18px;
-  background-color: var(--error);
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff5a5f;
+  color: #fff;
   font-size: 10px;
-  font-weight: bold;
-  z-index: 2;
-  padding: 0 5px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-}
-
-/* Footer */
-.sidebar-footer {
-  padding: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: transparent;
-}
-
-.user-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 10px 14px;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(22, 163, 74, 0.12) 100%);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: 16px;
-  border: 1.5px solid rgba(74, 222, 128, 0.3);
-  box-shadow: 
-    0 4px 16px rgba(0, 0, 0, 0.15),
-    0 2px 8px rgba(34, 197, 94, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  position: relative;
-}
-
-/* Fila con avatar y nombre */
-.user-header-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.user-info::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, 
-    transparent 0%, 
-    rgba(74, 222, 128, 0.6) 20%, 
-    rgba(34, 197, 94, 0.8) 50%, 
-    rgba(74, 222, 128, 0.6) 80%, 
-    transparent 100%);
-  opacity: 0.8;
-}
-
-.user-info:hover {
-  border-color: rgba(74, 222, 128, 0.5);
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(22, 163, 74, 0.18) 100%);
-  box-shadow: 
-    0 8px 24px rgba(0, 0, 0, 0.2),
-    0 4px 12px rgba(34, 197, 94, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  transform: translateY(-1px);
-}
-
-.user-details {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  max-width: calc(100% - 40px);
-}
-
-.user-name {
-  margin: 0;
-  font-size: 11px;
   font-weight: 700;
-  color: #39FF14;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: 
-    0 0 4px rgba(57, 255, 20, 0.5),
-    0 0 8px rgba(57, 255, 20, 0.3),
-    0 1px 2px rgba(0, 0, 0, 0.5);
-  letter-spacing: 0.3px;
-  line-height: 1.2;
-}
-
-/* Nombre completo como título principal */
-.user-fullname {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  color: #d4f4dd;
-  background: linear-gradient(135deg, #d4f4dd 0%, #a7f3d0 50%, #6ee7b7 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  line-height: 16px;
   text-align: center;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  white-space: normal;
-  text-shadow: none;
-  letter-spacing: 0.5px;
-  line-height: 1.2;
-  width: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  box-shadow: 0 0 0 2px #1a5e27;
 }
 
-/* Username como subtítulo pequeño */
-.user-username {
-  margin: 0;
-  font-size: 9px;
-  color: rgba(167, 243, 208, 0.85);
-  font-weight: 500;
-  font-style: normal;
-  text-align: center;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  line-height: 1.1;
-  letter-spacing: 0.3px;
-  font-family: 'Courier New', monospace;
-  opacity: 0.95;
-}
-
-/* Cargo del usuario */
-.user-cargo {
-  margin: 0;
-  font-size: 8px;
-  color: rgba(255, 255, 255, 0.98);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.25) 0%, rgba(22, 163, 74, 0.35) 100%);
-  padding: 3px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(74, 222, 128, 0.4);
-  text-align: center;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  line-height: 1.1;
-  max-width: 100%;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  white-space: normal;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
-  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.15);
-  transition: all 0.3s ease;
-}
-
-.user-cargo:hover {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.35) 0%, rgba(22, 163, 74, 0.45) 100%);
-  border-color: rgba(74, 222, 128, 0.6);
-  box-shadow: 0 3px 12px rgba(34, 197, 94, 0.25);
-}
-
-.user-role {
-  margin: 2px 0 0 0;
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.85);
-  opacity: 1;
-  font-weight: 500;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  line-height: 1.2;
-}
-
-/* Territorio integrado en user-details */
-.territorio-separator {
-  width: 100%;
-  height: 1px;
-  background: #4ade80;
-  margin: 6px 0 4px 0;
-}
-
-.user-territorio {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 3px;
-}
-
-.user-territorio-icon {
-  width: 10px;
-  height: 10px;
-  color: #f97316;
-  flex-shrink: 0;
-}
-
-.user-territorio-text {
-  font-size: 11px;
-  font-weight: 600;
-  color: #fed7aa;
-  line-height: 1.2;
-}
-
-.user-estados {
-  margin: 2px 0 0 0;
-  font-size: 9px;
-  color: rgba(187, 247, 208, 0.9);
-  font-weight: 400;
-  font-style: italic;
-  line-height: 1.2;
-}
-
-/* ============================================
-   NUEVO DISEÑO: User Card Premium Verde
-   ============================================ */
-/*
- * Tarjeta de usuario — liquid glass con manchas de luz fluidas animadas.
- * Mismo lenguaje visual que los logins: vidrio translúcido + blur +
- * blobs radiales en movimiento continuo, en vez de un fondo sólido plano.
- */
-/*
- * width: calc(100% + 2×padding del contenedor) + márgenes negativos
- * hacen que la tarjeta llegue de borde a borde del sidebar (sin gutter
- * verde a los lados), conservando esquinas redondeadas y un relieve 3D
- * (varias sombras en capas: elevación exterior + bisel de luz arriba +
- * sombra interior abajo) en vez del look de banda plana anterior.
- */
+/* ---------- Pie: usuario y cierre de sesión ---------- */
+.sidebar-footer { width: 100%; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.1); display: flex; flex-direction: column; gap: 8px; }
 .user-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 16px 12px;
-  margin: 12px auto 0;
-  width: calc(100% - 12px);
-  box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    /* bisel de luz superior (relieve 3D) */
-    0 1px 0 0 rgba(255, 255, 255, 0.35) inset,
-    /* sombra interior inferior (profundidad) */
-    0 -3px 8px 0 rgba(0, 0, 0, 0.18) inset,
-    /* elevación exterior sobre el sidebar */
-    0 10px 26px rgba(0, 0, 0, 0.38),
-    0 3px 8px rgba(0, 0, 0, 0.22),
-    0 0 0 1px rgba(74, 222, 128, 0.12);
-  position: relative;
-  overflow: hidden;
-  transition: box-shadow 0.35s ease, transform 0.35s ease;
-}
-
-/* Manchas de luz fluidas — se desplazan y respiran en bucle continuo */
-.user-card-blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(18px);
-  pointer-events: none;
-  z-index: 0;
-}
-.blob-a {
-  width: 70px;
-  height: 70px;
-  top: -20px;
-  left: -16px;
-  background: radial-gradient(circle, rgba(74, 222, 128, 0.55) 0%, transparent 72%);
-  animation: userCardDrift1 7s ease-in-out infinite;
-}
-.blob-b {
-  width: 60px;
-  height: 60px;
-  bottom: -18px;
-  right: -14px;
-  background: radial-gradient(circle, rgba(34, 197, 94, 0.5) 0%, transparent 72%);
-  animation: userCardDrift2 9s ease-in-out infinite;
-}
-@keyframes userCardDrift1 {
-  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.7; }
-  50%       { transform: translate(10px, 12px) scale(1.25); opacity: 1; }
-}
-@keyframes userCardDrift2 {
-  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.6; }
-  50%       { transform: translate(-8px, -10px) scale(1.2); opacity: 0.95; }
-}
-
-/* Efecto de brillo superior */
-.user-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: 1;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    #22c55e 20%,
-    #4ade80 50%,
-    #22c55e 80%,
-    transparent 100%);
-}
-
-.user-card:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.45) inset,
-    0 -3px 8px 0 rgba(0, 0, 0, 0.2) inset,
-    0 14px 32px rgba(0, 0, 0, 0.45),
-    0 4px 10px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(74, 222, 128, 0.3),
-    0 0 22px rgba(74, 222, 128, 0.12);
-}
-
-/* Fila horizontal: avatar + nombre, layout moderno en vez de todo apilado */
-.user-card-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  z-index: 1;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  min-width: 0;
 }
-
-/* Avatar compacto */
 .user-avatar {
-  position: relative;
   width: 38px;
   height: 38px;
+  flex: none;
   border-radius: 50%;
-  background: linear-gradient(145deg, #4ade80 0%, #22c55e 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    0 4px 14px rgba(74, 222, 128, 0.45),
-    0 0 0 2px rgba(5, 46, 22, 1),
-    0 0 0 4px rgba(74, 222, 128, 0.25);
-  flex-shrink: 0;
-  z-index: 1;
-}
-
-.avatar-initials {
+  background: linear-gradient(135deg, #a7f3b8, #34d399);
+  color: #0e3a17;
+  font-weight: 800;
   font-size: 13px;
-  font-weight: 700;
-  color: white;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-.avatar-status {
-  position: absolute;
-  bottom: 1px;
-  right: 1px;
-  width: 10px;
-  height: 10px;
-  background: linear-gradient(135deg, #86efac 0%, #4ade80 100%);
-  border-radius: 50%;
-  border: 2px solid #052e16;
-  box-shadow: 0 0 8px rgba(134, 239, 172, 0.7);
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 8px rgba(134, 239, 172, 0.7);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 14px rgba(134, 239, 172, 0.9);
-    transform: scale(1.05);
-  }
-}
-
-/* Info principal del usuario */
-.user-main-info {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.user-name-title {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #dcfce7;
-  text-align: left;
-  letter-spacing: 0.2px;
-  line-height: 1.3;
-  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.user-role-badge {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: center;
-  padding: 4px 10px;
-  font-size: 7px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: #86efac;
-  background: linear-gradient(135deg,
-    rgba(134, 239, 172, 0.15) 0%,
-    rgba(74, 222, 128, 0.22) 100%);
-  border: 1px solid rgba(134, 239, 172, 0.4);
-  border-radius: 20px;
-  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-  box-shadow:
-    0 2px 6px rgba(74, 222, 128, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: all 0.3s ease;
-  text-align: center;
-  line-height: 1.3;
-  z-index: 1;
 }
-
-.user-role-badge:hover {
-  background: linear-gradient(135deg,
-    rgba(134, 239, 172, 0.22) 0%,
-    rgba(74, 222, 128, 0.3) 100%);
-  border-color: rgba(134, 239, 172, 0.55);
-  box-shadow:
-    0 3px 10px rgba(74, 222, 128, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-.user-handle {
-  font-size: 10.5px;
-  color: #bbf7d0;
-  font-weight: 500;
-  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-  letter-spacing: 0.2px;
-  opacity: 0.85;
-  transition: color 0.3s ease;
+.user-details { min-width: 0; display: flex; flex-direction: column; }
+.user-name-title { margin: 0; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-role { font-size: 11px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-territory {
+  margin-top: 3px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(167, 243, 184, 0.18);
+  color: #b9f6c9;
+  font-size: 10px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
-
-.user-handle:hover {
-  color: #dcfce7;
-}
-
-/* Sección de territorio */
-.user-territory-section {
-  width: 100%;
-  padding-top: 8px;
-  margin-top: 4px;
-  border-top: 1px solid rgba(74, 222, 128, 0.2);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  z-index: 1;
-}
-
-.territory-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  background: linear-gradient(135deg, 
-    rgba(251, 146, 60, 0.15) 0%, 
-    rgba(249, 115, 22, 0.22) 100%);
-  border: 1px solid rgba(251, 146, 60, 0.4);
-  border-radius: 8px;
-  font-size: 8px;
-  font-weight: 600;
-  color: #fdba74;
-  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.15);
-  transition: all 0.3s ease;
-}
-
-.territory-badge:hover {
-  background: linear-gradient(135deg, 
-    rgba(251, 146, 60, 0.22) 0%, 
-    rgba(249, 115, 22, 0.3) 100%);
-  border-color: rgba(251, 146, 60, 0.55);
-}
-
-.territory-icon {
-  width: 10px;
-  height: 10px;
-  color: #fb923c;
-  flex-shrink: 0;
-}
-
-.territory-states {
-  margin: 0;
-  font-size: 8px;
-  color: rgba(187, 247, 208, 0.8);
-  font-style: italic;
-  text-align: center;
-  line-height: 1.3;
-}
-
+.rail .user-card { padding: 0; background: none; box-shadow: none; justify-content: center; }
+.rail .user-details { display: none; }
 .logout-button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 8px;
-  background: linear-gradient(135deg, 
-    rgba(255, 87, 34, 0.9) 0%,
-    rgba(244, 67, 54, 0.9) 100%);
-  color: white;
-  font-family: 'Poppins', sans-serif;
-  font-size: 11px;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #ffd9d9;
+  font: inherit;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.3px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  width: 100%;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.logout-button:hover { background: rgba(255, 90, 95, 0.2); color: #fff; }
+.logout-icon { width: 20px; height: 20px; flex: none; }
+.rail .logout-button { width: 52px; height: 44px; padding: 0; justify-content: center; }
+.rail .logout-button .nav-text { display: none; }
+
+/* ---------- Pestaña de pliegue ---------- */
+.sb-tab {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-top: -30px;
+  width: 20px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 14px 14px 0;
+  background: var(--tab);
+  color: #d9f5df;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 6;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.1), 6px 2px 14px rgba(14, 58, 23, 0.22);
+  transition: background 0.2s ease;
+}
+.sb-tab:hover { background: #1c6a2b; }
+.sb-tab::before, .sb-tab::after { content: ''; position: absolute; left: 0; width: 12px; height: 12px; pointer-events: none; }
+.sb-tab::before { top: -12px; background: radial-gradient(circle at 100% 0, transparent 12px, var(--tab) 12.6px); }
+.sb-tab::after { bottom: -12px; background: radial-gradient(circle at 100% 100%, transparent 12px, var(--tab) 12.6px); }
+.sb-tab svg { width: 14px; height: 14px; opacity: 0.9; transition: transform 0.28s ease; }
+.rail .sb-tab svg { transform: rotate(180deg); }
+
+/* ---------- Etiqueta flotante (menú reducido) ---------- */
+.sb-tip {
+  position: fixed;
+  transform: translateY(-50%);
+  background: rgba(20, 40, 25, 0.94);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  z-index: 5000;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.sb-tip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
 }
 
-.logout-button:hover {
-  background: linear-gradient(135deg,
-    rgba(255, 87, 34, 1) 0%,
-    rgba(244, 67, 54, 1) 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-  border-color: rgba(255, 255, 255, 0.5);
+
+/* Cerrar sesión: botón de icono dentro de la tarjeta del usuario */
+.user-card .logout-button { width: 34px; height: 34px; padding: 0; margin-left: auto; flex: none; justify-content: center; border-radius: 10px; }
+.user-card .logout-button .nav-text { display: none; }
+.rail .user-card { flex-direction: column; gap: 6px; }
+.rail .user-card .logout-button { margin-left: 0; width: 44px; height: 34px; }
+.user-details { flex: 1 1 auto; }
+
+/* ---------- Marca en recuadro de cristal (final) ---------- */
+.sb-brand {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 0;
+  width: calc(100% - 4px);
+  margin: 2px 2px 12px;
+  padding: 18px 14px 16px;
+  border-radius: 24px;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 30px rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+.sb-brand::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(90% 70% at 15% 0%, rgba(190, 255, 210, 0.4), transparent 60%),
+    radial-gradient(80% 60% at 100% 100%, rgba(90, 220, 140, 0.28), transparent 60%);
+}
+.sb-brand::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+}
+/* Insignia circular con contorno fijo (sin pulsación) */
+.plantbox {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), inset 0 -8px 14px rgba(0, 60, 20, 0.18), 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+.plant { width: 56px; height: 56px; }
+.bt { text-align: center; }
+.bt b { font-size: 17.5px; line-height: 1.3; padding-bottom: 2px; }
+.bt b span { font-size: 8.5px; line-height: 1; letter-spacing: 0.24em; margin-bottom: -1px; color: #c8f7d6; -webkit-text-fill-color: #c8f7d6; }
+.sv-pill { margin-top: 5px; padding: 3px 10px 3px 7px; font-size: 10px; }
+.sv-pill svg { width: 11px; height: 11px; }
+
+/* Menú reducido: solo la insignia, sin recuadro */
+.rail .sb-brand {
+  width: auto;
+  margin: 2px 0 12px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.rail .sb-brand::before, .rail .sb-brand::after { display: none; }
+.rail .plantbox { width: 54px; height: 54px; margin: 0; }
+.rail .plant { width: 44px; height: 44px; }
+
+/* Pantallas bajas: recuadro de marca más compacto para que quepa todo el menú */
+@media (max-height: 860px) {
+  .sb-inner { padding-top: 12px; }
+  .sb-brand { padding: 12px 12px 12px; margin-bottom: 8px; }
+  .plantbox { width: 54px; height: 54px; margin-bottom: 7px; }
+  .plant { width: 44px; height: 44px; }
+  .bt b { font-size: 15.5px; }
+  .bt b span { font-size: 8px; margin-bottom: -1px; }
+  .sv-pill { margin-top: 4px; padding: 2px 9px 2px 6px; font-size: 9.5px; }
+  .rail .sb-brand { padding: 0; margin: 2px 0 8px; }
+  .rail .plantbox { width: 46px; height: 46px; margin: 0; }
+  .rail .plant { width: 38px; height: 38px; }
 }
 
-.logout-button:active {
-  transform: translateY(0);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+@media (max-height: 800px) {
+  .nav-link { padding-top: 6px; padding-bottom: 6px; }
+  .nav-item { margin: 0; }
+  .nav-group { padding-top: 7px; }
+  .quick-links-header { padding-top: 7px; padding-bottom: 7px; }
+  .quick-links-wrapper { margin: 0; }
+  .user-card { padding: 7px 10px; }
+  .sidebar-footer { margin-top: 6px; padding-top: 6px; }
+  .sb-brand { margin-bottom: 6px; }
 }
 
-.logout-icon {
-  width: 15px;
-  height: 15px;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
-}
 
 /* ===================================
    MODAL DE LOGOUT MODERNO Y ELEGANTE
@@ -2544,637 +1537,18 @@ const onLeave = (el) => {
   }
 }
 
-/* Para pantallas extra pequeñas */
-@media (max-width: 320px) {
-  .logout-modal-overlay {
-    padding: 8px;
-  }
-  
-  .logout-modal-container {
-    border-radius: 12px;
-  }
-  
-  .logout-modal-header {
-    padding: 14px;
-  }
-  
-  .logout-title {
-    font-size: 15px;
-  }
-  
-  .logout-subtitle {
-    font-size: 11px;
-  }
-  
-  .logout-modal-body {
-    padding: 16px 14px;
-  }
-  
-  .logout-warning-section {
-    padding: 12px;
-  }
-  
-  .logout-modal-footer {
-    padding: 12px 14px;
-  }
-}
 
-/* Para tablets en orientación portrait */
-@media (min-width: 481px) and (max-width: 768px) {
-  .logout-modal-container {
-    max-width: 380px;
-  }
-  
-  .logout-modal-header {
-    padding: 20px;
-  }
-  
-  .logout-modal-body {
-    padding: 26px 20px;
-  }
-  
-  .logout-modal-footer {
-    padding: 18px 20px;
-  }
-}
+/* Enlaces rápidos al final del menú (se desplazan con él) */
+.sidebar-nav .quick-links-wrapper { margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); flex: none; }
+.rail .sidebar-nav .quick-links-wrapper { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
 
-/* Para tablets en orientación landscape y pantallas medianas */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .logout-modal-container {
-    max-width: 340px;
-  }
-}
-
-/* Para pantallas grandes */
-@media (min-width: 1025px) {
-  .logout-modal-container {
-    max-width: 340px;
-  }
-}
-
-/* Ajustes para altura de pantalla */
-@media (max-height: 600px) {
-  .logout-modal-overlay {
-    align-items: flex-start;
-    padding-top: 20px;
-  }
-  
-  .logout-modal-body {
-    padding: 18px 16px;
-  }
-  
-  .logout-warning-section {
-    margin-bottom: 16px;
-  }
-  
-  .logout-info-section {
-    gap: 8px;
-  }
-}
-
-@media (max-height: 500px) {
-  .logout-modal-overlay {
-    padding: 10px;
-    padding-top: 15px;
-  }
-  
-  .logout-modal-header {
-    padding: 14px;
-  }
-  
-  .logout-modal-body {
-    padding: 16px 14px;
-  }
-  
-  .logout-warning-section {
-    padding: 12px;
-    margin-bottom: 12px;
-  }
-  
-  .logout-info-section {
-    gap: 6px;
-  }
-  
-  .logout-info-item {
-    padding: 6px 10px;
-  }
-  
-  .logout-modal-footer {
-    padding: 12px 14px;
-  }
-}
-
-/* Modo oscuro (opcional) */
-@media (prefers-color-scheme: dark) {
-  .logout-modal-container {
-    background: #1f2937;
-  }
-  
-  .logout-modal-body {
-    background: #1f2937;
-  }
-  
-  .logout-warning-section {
-    background: linear-gradient(135deg, #374151 0%, #4b5563 100%);
-    border-color: #6b7280;
-  }
-  
-  .logout-warning-title {
-    color: #fca5a5;
-  }
-  
-  .logout-warning-text {
-    color: #f87171;
-  }
-  
-  .logout-info-item {
-    background: #374151;
-    border-color: #4b5563;
-  }
-  
-  .logout-info-item:hover {
-    background: #4b5563;
-    border-color: #6b7280;
-  }
-  
-  .logout-info-icon {
-    color: #9ca3af;
-  }
-  
-  .logout-info-item span {
-    color: #d1d5db;
-  }
-  
-  .logout-modal-footer {
-    background: #374151;
-    border-color: #4b5563;
-  }
-}
-
-/* Responsive Design - Sidebar siempre visible */
-@media (max-width: 992px) {
-  .sidebar {
-    width: 200px;
-    min-width: 180px;
-    max-width: 220px;
-  }
-}
-
-@media (max-width: 768px) {
-  .sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 240px;
-    min-width: 220px;
-    max-width: 260px;
-    z-index: 9999;
-    transform: translateX(0);
-    transition: transform 0.3s ease;
-  }
-  
-  .sidebar-toggle {
-    display: none; /* Ocultar botón toggle ya que siempre está visible */
-  }
-  
-  /* Asegurar que el contenido principal tenga margen para el sidebar */
-  .main-content {
-    margin-left: 240px;
-    width: calc(100% - 240px);
-  }
-  
-  /* Mostrar todos los textos en móvil */
-  .sidebar.collapsed .logo-text,
-  .sidebar.collapsed .brand-tagline,
-  .sidebar.collapsed .quick-links span,
-  .sidebar.collapsed .nav-text,
-  .sidebar.collapsed .user-details,
-  .sidebar.collapsed .logout-button span {
-    display: block;
-  }
-  
-  .sidebar.collapsed .nav-icon-container,
-  .sidebar.collapsed .link-icon-container {
-    margin: 0;
-    margin-right: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .sidebar {
-    width: 200px;
-    min-width: 180px;
-    max-width: 220px;
-  }
-  
-  .main-content {
-    margin-left: 200px;
-    width: calc(100% - 200px);
-  }
-  
-  /* Reducir tamaños para aprovechar mejor el espacio en móviles */
-  .sidebar-header {
-    padding: 8px 10px 6px;
-  }
-  
-  .logo-animation {
-    width: 32px;
-    height: 32px;
-    margin-bottom: 6px;
-  }
-  
-  .brand-name {
-    font-size: 12px;
-    letter-spacing: 0.3px;
-  }
-  
-  .brand-tagline {
-    font-size: 9px;
-    margin: 2px 0 0;
-  }
-  
-  .text-underline {
-    margin: 6px auto 0 auto;
-    height: 2px;
-  }
-  
-  .quick-links {
-    padding: 6px 10px;
-    margin: 0 8px 6px;
-    gap: 6px;
-  }
-  
-  .quick-link {
-    padding: 6px 4px;
-    gap: 2px;
-  }
-  
-  .link-icon-container {
-    width: 18px;
-    height: 18px;
-  }
-  
-  .link-icon {
-    width: 10px;
-    height: 10px;
-  }
-  
-  .quick-link span {
-    font-size: 7px;
-  }
-  
-  .sidebar-nav {
-    padding: 4px 8px 10px;
-  }
-  
-  .nav-item {
-    margin-bottom: 3px;
-  }
-  
-  .nav-link {
-    padding: 8px 10px;
-  }
-  
-  .nav-icon-container {
-    width: 22px;
-    height: 22px;
-    margin-right: 6px;
-  }
-  
-  .nav-icon {
-    width: 12px;
-    height: 12px;
-  }
-  
-  .nav-text {
-    font-size: 11px;
-  }
-  
-  .sidebar-footer {
-    padding: 8px;
-    gap: 6px;
-  }
-  
-  .user-info {
-    padding: 4px;
-    gap: 6px;
-  }
-  
-  .user-name {
-    font-size: 10px;
-  }
-  
-  .user-role {
-    font-size: 8px;
-  }
-  
-  .logout-button {
-    padding: 8px 10px;
-    font-size: 10px;
-    min-height: auto;
-  }
-  
-  .logout-icon {
-    width: 12px;
-    height: 12px;
-  }
-}
-
-/* Estilos específicos para orientación landscape en móviles */
-@media (max-width: 768px) and (orientation: landscape) {
-  .sidebar {
-    width: 160px;
-    min-width: 140px;
-  }
-  
-  .main-content {
-    margin-left: 160px;
-    width: calc(100% - 160px);
-  }
-  
-  .sidebar-header {
-    padding: 6px 8px 4px;
-  }
-  
-  .logo-animation {
-    width: 24px;
-    height: 24px;
-    margin-bottom: 3px;
-  }
-  
-  .brand-name {
-    font-size: 10px;
-    letter-spacing: 0.2px;
-  }
-  
-  .brand-tagline {
-    font-size: 7px;
-    margin: 1px 0 0;
-  }
-  
-  .text-underline {
-    margin: 3px auto 0 auto;
-    height: 1px;
-  }
-  
-  .quick-links {
-    padding: 3px 6px;
-    margin: 0 4px 3px;
-    gap: 3px;
-  }
-  
-  .quick-link {
-    padding: 3px 2px;
-    gap: 1px;
-  }
-  
-  .link-icon-container {
-    width: 14px;
-    height: 14px;
-  }
-  
-  .link-icon {
-    width: 7px;
-    height: 7px;
-  }
-  
-  .quick-link span {
-    font-size: 5px;
-  }
-  
-  .sidebar-nav {
-    padding: 2px 4px 6px;
-  }
-  
-  .nav-item {
-    margin-bottom: 1px;
-  }
-  
-  .nav-link {
-    padding: 5px 6px;
-  }
-  
-  .nav-icon-container {
-    width: 18px;
-    height: 18px;
-    margin-right: 4px;
-  }
-  
-  .nav-icon {
-    width: 10px;
-    height: 10px;
-  }
-  
-  .nav-text {
-    font-size: 9px;
-  }
-  
-  .sidebar-footer {
-    padding: 4px;
-    gap: 3px;
-  }
-  
-  .user-info {
-    padding: 2px;
-    gap: 3px;
-  }
-  
-  .user-avatar {
-    width: 20px;
-    height: 20px;
-  }
-  
-  .user-initials {
-    font-size: 7px;
-  }
-  
-  .user-name {
-    font-size: 8px;
-  }
-  
-  .user-role {
-    font-size: 6px;
-  }
-  
-  .logout-button {
-    padding: 4px 6px;
-    font-size: 8px;
-  }
-  
-  .logout-icon {
-    width: 8px;
-    height: 8px;
-  }
-}
-
-/* Estilos para tablets */
-@media (min-width: 481px) and (max-width: 768px) {
-  .sidebar {
-    width: 250px;
-    min-width: 230px;
-  }
-  
-  .main-content {
-    margin-left: 250px;
-    width: calc(100% - 250px);
-  }
-}
-
-/* Estilos para pantallas muy pequeñas (iPhone SE, etc.) */
-@media (max-width: 375px) {
-  .sidebar {
-    width: 180px;
-    min-width: 160px;
-  }
-  
-  .main-content {
-    margin-left: 180px;
-    width: calc(100% - 180px);
-  }
-  
-  .sidebar-header {
-    padding: 6px 8px 4px;
-  }
-  
-  .logo-animation {
-    width: 28px;
-    height: 28px;
-    margin-bottom: 4px;
-  }
-  
-  .brand-name {
-    font-size: 11px;
-    letter-spacing: 0.2px;
-  }
-  
-  .brand-tagline {
-    font-size: 8px;
-    margin: 1px 0 0;
-  }
-  
-  .text-underline {
-    margin: 4px auto 0 auto;
-    height: 2px;
-  }
-  
-  .quick-links {
-    padding: 4px 8px;
-    margin: 0 6px 4px;
-    gap: 4px;
-  }
-  
-  .quick-link {
-    padding: 4px 2px;
-    gap: 1px;
-  }
-  
-  .link-icon-container {
-    width: 16px;
-    height: 16px;
-  }
-  
-  .link-icon {
-    width: 8px;
-    height: 8px;
-  }
-  
-  .quick-link span {
-    font-size: 6px;
-  }
-  
-  .sidebar-nav {
-    padding: 3px 6px 8px;
-  }
-  
-  .nav-item {
-    margin-bottom: 2px;
-  }
-  
-  .nav-link {
-    padding: 6px 8px;
-  }
-  
-  .nav-icon-container {
-    width: 20px;
-    height: 20px;
-    margin-right: 5px;
-  }
-  
-  .nav-icon {
-    width: 11px;
-    height: 11px;
-  }
-  
-  .nav-text {
-    font-size: 10px;
-  }
-  
-  .sidebar-footer {
-    padding: 6px;
-    gap: 4px;
-  }
-  
-  .user-info {
-    padding: 3px;
-    gap: 4px;
-  }
-  
-  .user-name {
-    font-size: 9px;
-  }
-  
-  .user-role {
-    font-size: 7px;
-  }
-  
-  .logout-button {
-    padding: 6px 8px;
-    font-size: 9px;
-  }
-  
-  .logout-icon {
-    width: 10px;
-    height: 10px;
-  }
-}
-
-/* Estilos para dispositivos con notch (iPhone X+, etc.) */
-@supports (padding: max(0px)) {
-  .sidebar {
-    padding-top: max(12px, env(safe-area-inset-top));
-    padding-left: max(0px, env(safe-area-inset-left));
-  }
-}
-
-/* Estilos para modo oscuro del sistema */
-@media (prefers-color-scheme: dark) {
-  .sidebar {
-    box-shadow: 4px 0 15px rgba(0, 0, 0, 0.3);
-  }
-}
-
-/* Mejoras de accesibilidad táctil - Manteniendo compacto */
-@media (pointer: coarse) {
-  .nav-link {
-    min-height: 36px;
-    display: flex;
-    align-items: center;
-  }
-  
-  .quick-link {
-    min-height: 32px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  
-  .logout-button {
-    min-height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
+/* Pantallas muy bajas: la marca se simplifica para dejar sitio al menú */
+@media (max-height: 640px) {
+  .sb-brand { padding: 8px 10px; margin-bottom: 6px; }
+  .plantbox { width: 40px; height: 40px; margin-bottom: 4px; }
+  .plant { width: 33px; height: 33px; }
+  .bt b span, .sv-pill { display: none; }
+  .bt b { font-size: 14px; padding-bottom: 0; }
+  .nav-group { padding-top: 5px; }
 }
 </style>

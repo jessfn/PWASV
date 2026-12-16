@@ -1601,10 +1601,10 @@ const mostrarPagina = (numeroPagina) => {
 }
 
 onMounted(() => {
-  // Cargar territorios primero, luego registros
-  cargarTerritorios().then(() => {
-    cargarRegistros()
-  })
+  // Territorios y registros arrancan a la vez (el territorio del admin territorial se fija
+  // de inmediato, sin esperar a la red)
+  cargarTerritorios()
+  cargarRegistros()
   
   // Escuchar cambios de conexión
   window.addEventListener('online', () => {
