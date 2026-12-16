@@ -1699,51 +1699,72 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
         if not verificar_conexion_db():
             raise HTTPException(status_code=503, detail="Servicio de base de datos no disponible")
         
-        # Un solo JOIN con usuarios: cada registro ya viaja con los datos de su persona
-        # (antes el navegador pedía cada usuario por separado, uno tras otro)
-        join = "INNER JOIN" if territorio else "LEFT JOIN"
-        base_query = f"""
-            SELECT r.id, r.usuario_id, r.latitud, r.longitud, r.descripcion, r.foto_url, r.fecha_hora,
-                   r.tipo_actividad, r.categoria_actividad, r.categoria_actividad_otro,
-                   u.nombre_completo, u.correo, u.cargo, u.curp, u.territorio, u.supervisor
-            FROM registros r
-            {join} usuarios u ON r.usuario_id = u.id
-        """
-        count_query = "SELECT COUNT(*) FROM registros r" + (" INNER JOIN usuarios u ON r.usuario_id = u.id" if territorio else "")
-
+        # Construir consulta optimizada con JOIN si hay filtro territorial
+        if territorio:
+            base_query = """
+                SELECT r.id, r.usuario_id, r.latitud, r.longitud, r.descripcion, r.foto_url, r.fecha_hora, r.tipo_actividad, r.categoria_actividad, r.categoria_actividad_otro 
+                FROM registros r
+                INNER JOIN usuarios u ON r.usuario_id = u.id
+            """
+            count_query = "SELECT COUNT(*) FROM registros r INNER JOIN usuarios u ON r.usuario_id = u.id"
+        else:
+            base_query = """
+                SELECT id, usuario_id, latitud, longitud, descripcion, foto_url, fecha_hora, tipo_actividad, categoria_actividad, categoria_actividad_otro 
+                FROM registros 
+            """
+            count_query = "SELECT COUNT(*) FROM registros"
+        
+        # Construir condiciones WHERE
         conditions = []
         params = []
+        
         if usuario_id:
-            conditions.append("r.usuario_id = %s")
+            if territorio:
+                conditions.append("r.usuario_id = %s")
+            else:
+                conditions.append("usuario_id = %s")
             params.append(usuario_id)
+        
         if territorio:
             conditions.append("u.territorio = %s")
             params.append(territorio)
+        
+        # Filtros por fecha
         if fecha_inicio:
-            conditions.append("r.fecha_hora >= %s")
+            if territorio:
+                conditions.append("r.fecha_hora >= %s")
+            else:
+                conditions.append("fecha_hora >= %s")
             params.append(fecha_inicio + " 00:00:00")
+        
         if fecha_fin:
-            conditions.append("r.fecha_hora <= %s")
+            if territorio:
+                conditions.append("r.fecha_hora <= %s")
+            else:
+                conditions.append("fecha_hora <= %s")
             params.append(fecha_fin + " 23:59:59")
+        
+        # Agregar WHERE clause si hay condiciones
         if conditions:
             where_clause = " WHERE " + " AND ".join(conditions)
             base_query += where_clause
             count_query += where_clause
-
-        # Total para la paginación; sin filtros se usa la estimación del catálogo (contar 2.4 M de filas en cada carga era lento)
+        
+        # Obtener total de registros primero (para paginación)
         try:
-            if not conditions:
-                est = ejecutar_consulta_segura("SELECT reltuples::bigint FROM pg_class WHERE relname = 'registros'", None, fetch_type='one')
-                total_registros = int(est[0]) if est and est[0] and est[0] > 0 else ejecutar_consulta_segura(count_query, None, fetch_type='one')[0]
-            else:
-                total_registros = ejecutar_consulta_segura(count_query, tuple(params), fetch_type='one')[0]
+            total_registros = ejecutar_consulta_segura(count_query, tuple(params) if params else None, fetch_type='one')[0]
         except Exception as count_error:
             print(f"⚠️ Error obteniendo conteo: {count_error}")
             total_registros = 0
-
-        main_query = base_query + " ORDER BY r.id DESC LIMIT %s OFFSET %s"
-        pagination_params = tuple(params) + (page_size, offset)
-
+        
+        # Consulta principal con paginación y orden optimizado
+        if territorio:
+            main_query = base_query + " ORDER BY r.id DESC LIMIT %s OFFSET %s"
+        else:
+            main_query = base_query + " ORDER BY id DESC LIMIT %s OFFSET %s"
+        
+        pagination_params = tuple(params) + (page_size, offset) if params else (page_size, offset)
+        
         try:
             resultados = ejecutar_consulta_segura(main_query, pagination_params, fetch_type='all')
         except Exception as query_error:
@@ -1757,10 +1778,10 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
                 "has_more": False,
                 "error": "Error temporal de base de datos"
             }
-
+        
         if not resultados:
             resultados = []
-
+        
         # Procesar resultados de forma segura
         registros = []
         for row in resultados:
@@ -1775,16 +1796,7 @@ def obtener_registros_admin(page: int = 1, page_size: int = 50, usuario_id: int 
                     "fecha_hora": row[6].isoformat() if row[6] else None,
                     "tipo_actividad": row[7] if len(row) > 7 and row[7] is not None else "campo",
                     "categoria_actividad": row[8] if len(row) > 8 and row[8] is not None else None,
-                    "categoria_actividad_otro": row[9] if len(row) > 9 and row[9] is not None else None,
-                    "usuario": {
-                        "id": row[1],
-                        "nombre_completo": row[10] if row[10] else f"Usuario {row[1]}",
-                        "correo": row[11] or "No disponible",
-                        "cargo": row[12] or "Desconocido",
-                        "curp": row[13],
-                        "territorio": row[14],
-                        "supervisor": row[15]
-                    }
+                    "categoria_actividad_otro": row[9] if len(row) > 9 and row[9] is not None else None
                 }
                 registros.append(registro)
             except Exception as row_error:
@@ -5976,122 +5988,6 @@ async def debug_tiempo_actual():
         
     except Exception as e:
         return {"error": str(e)}
-
-# ---------------------------------------------------------------------------
-# VISOR DE MAPA: última ubicación de hoy por persona, en UNA sola consulta ligera.
-# Antes el visor bajaba 5,000 registros + 20,000 asistencias + toda la lista de
-# usuarios (dos veces) + un GET por cada persona, solo para usar lo de hoy.
-# ---------------------------------------------------------------------------
-_VISOR_CANDIDATOS_SQL = """
-    WITH cand AS (
-        SELECT 'registro'::text AS origen, r.id, r.usuario_id, r.tipo_actividad::text AS tipo, r.fecha_hora AS ts,
-               r.latitud::float8 AS lat, r.longitud::float8 AS lng, r.foto_url::text AS foto, r.descripcion::text AS descr
-        FROM registros r
-        WHERE r.fecha_hora >= %(d0)s AND r.fecha_hora < %(d1)s
-        UNION ALL
-        SELECT 'entrada', a.id, a.usuario_id, 'entrada', a.hora_entrada,
-               a.latitud_entrada::float8, a.longitud_entrada::float8, a.foto_entrada_url::text,
-               COALESCE(a.descripcion_entrada, 'Entrada registrada')
-        FROM asistencias a
-        WHERE a.fecha >= %(f0)s AND a.hora_entrada >= %(d0)s AND a.hora_entrada < %(d1)s
-        UNION ALL
-        SELECT 'salida', a.id, a.usuario_id, 'salida', a.hora_salida,
-               a.latitud_salida::float8, a.longitud_salida::float8, a.foto_salida_url::text,
-               COALESCE(a.descripcion_salida, 'Salida registrada')
-        FROM asistencias a
-        WHERE a.fecha >= %(f0)s AND a.hora_salida >= %(d0)s AND a.hora_salida < %(d1)s
-    ),
-    valido AS (
-        SELECT * FROM cand
-        WHERE lat IS NOT NULL AND lng IS NOT NULL AND NOT (lat = 0 AND lng = 0)
-          AND abs(lat) <= 90 AND abs(lng) <= 180
-    )
-"""
-
-@app.get("/visor/huella")
-def visor_huella(territorio: str = None):
-    """Huella muy barata de la actividad de hoy: cambia cuando hay una actividad, entrada o salida nueva."""
-    try:
-        d0 = (datetime.utcnow() - _dt.timedelta(hours=6)).replace(hour=0, minute=0, second=0, microsecond=0)
-        pr = {"d0": d0, "d1": d0 + _dt.timedelta(days=1), "f0": (d0 - _dt.timedelta(days=1)).date()}
-        j = ""
-        w = ""
-        if territorio:
-            j = " JOIN usuarios u ON u.id = {t}.usuario_id"
-            w = " AND u.territorio = %(terr)s"
-            pr["terr"] = territorio
-        r = ejecutar_consulta_segura(
-            "SELECT COUNT(*), COALESCE(MAX(r.id), 0) FROM registros r" + j.format(t="r")
-            + " WHERE r.fecha_hora >= %(d0)s AND r.fecha_hora < %(d1)s" + w, pr, fetch_type='one') or (0, 0)
-        a = ejecutar_consulta_segura(
-            "SELECT COUNT(a.hora_entrada), COUNT(a.hora_salida), COALESCE(MAX(a.hora_entrada)::text, ''), COALESCE(MAX(a.hora_salida)::text, '') FROM asistencias a" + j.format(t="a")
-            + " WHERE a.fecha >= %(f0)s AND ((a.hora_entrada >= %(d0)s AND a.hora_entrada < %(d1)s) OR (a.hora_salida >= %(d0)s AND a.hora_salida < %(d1)s))" + w,
-            pr, fetch_type='one') or (0, 0, '', '')
-        return {"huella": f"{r[0]}-{r[1]}-{a[0]}-{a[1]}-{a[2]}-{a[3]}"}
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
-
-@app.get("/visor/ubicaciones")
-def visor_ubicaciones(territorio: str = None):
-    """Última actividad de HOY (hora CDMX) por persona, con su nombre/territorio, más conteos de usuarios."""
-    try:
-        # Día de hoy en CDMX (UTC-6 fijo, igual que el resto del sistema)
-        d0 = (datetime.utcnow() - _dt.timedelta(hours=6)).replace(hour=0, minute=0, second=0, microsecond=0)
-        pr = {"d0": d0, "d1": d0 + _dt.timedelta(days=1), "f0": (d0 - _dt.timedelta(days=1)).date()}
-        filtro = ""
-        if territorio:
-            filtro = " AND u.territorio = %(terr)s"
-            pr["terr"] = territorio
-
-        filas = ejecutar_consulta_segura(
-            _VISOR_CANDIDATOS_SQL + """
-            SELECT DISTINCT ON (c.usuario_id)
-                   c.origen, c.id, c.usuario_id, c.tipo, c.ts, c.lat, c.lng, c.foto, c.descr,
-                   u.nombre_completo, u.correo, u.cargo, u.territorio
-            FROM valido c JOIN usuarios u ON u.id = c.usuario_id
-            WHERE TRUE""" + filtro + """
-            ORDER BY c.usuario_id, c.ts DESC, c.id DESC""", pr, fetch_type='all') or []
-
-        sin = ejecutar_consulta_segura(
-            _VISOR_CANDIDATOS_SQL + """
-            SELECT DISTINCT c.usuario_id
-            FROM cand c JOIN usuarios u ON u.id = c.usuario_id
-            WHERE TRUE""" + filtro + """
-              AND c.usuario_id NOT IN (SELECT usuario_id FROM valido WHERE usuario_id IS NOT NULL)""",
-            pr, fetch_type='all') or []
-
-        por_terr = ejecutar_consulta_segura(
-            "SELECT COALESCE(territorio, ''), COUNT(*) FROM usuarios"
-            + (" WHERE territorio = %(terr)s" if territorio else "") + " GROUP BY 1", pr, fetch_type='all') or []
-
-        puntos = []
-        for f in filas:
-            origen, rid, uid, tipo, ts, lat, lng, foto, descr, nombre, correo, cargo, terr = f
-            puntos.append({
-                "id": rid if origen == 'registro' else f"{origen}_{rid}",
-                "usuario_id": uid,
-                "tipo_actividad": tipo or 'campo',
-                "fecha_hora": (ts.isoformat() + "-06:00") if ts else None,
-                "latitud": lat,
-                "longitud": lng,
-                "foto_url": foto,
-                "descripcion": descr or "",
-                "usuario": {"id": uid, "nombre_completo": nombre, "correo": correo, "cargo": cargo, "territorio": terr},
-            })
-        por_territorio = {t: int(n) for t, n in por_terr if t}
-        return {
-            "puntos": puntos,
-            "sin_ubicacion_ids": [r[0] for r in sin],
-            "total_usuarios": int(sum(n for _, n in por_terr)),
-            "por_territorio": por_territorio,
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"❌ Error en /visor/ubicaciones: {e}")
-        raise HTTPException(status_code=500, detail=f"Error al obtener ubicaciones: {str(e)}")
 
 @app.get("/asistencias")
 async def obtener_historial_asistencias(usuario_id: int = None, limit: int = None, offset: int = 0, territorio: str = None, fecha: str = None, fecha_inicio: str = None, fecha_fin: str = None):
